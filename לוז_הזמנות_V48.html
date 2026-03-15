@@ -1,0 +1,3112 @@
+<!doctype html>
+<html lang="he">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>לוח הזמנות חודשי – Offline (Light + Drag&Drop)</title>
+
+<!-- Required offline libs (place next to this HTML) -->
+<script src="./xlsx.full.min.js"></script>
+<script src="./html2canvas.min.js"></script>
+<script src="./jspdf.umd.min.js"></script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f0f3f8;--paper:#fff;--text:#0f172a;--text2:#334155;--muted:#64748b;--muted2:#94a3b8;
+    --casting:#7c3aed;--casting-bg:rgba(124,58,237,.1);--casting-border:rgba(124,58,237,.25);
+    --laser:#d97706;--laser-bg:rgba(217,119,6,.1);--laser-border:rgba(217,119,6,.25);
+    --uv:#2563eb;--uv-bg:rgba(37,99,235,.1);--uv-border:rgba(37,99,235,.25);
+    --web:#059669;--web-bg:rgba(5,150,105,.1);--web-border:rgba(5,150,105,.25);
+    --star-bg:#ecfdf5;
+    --danger:#dc2626;--danger-bg:rgba(220,38,38,.1);
+    --ok:#16a34a;--ok-bg:rgba(22,163,74,.1);
+    --indigo:#4f46e5;--indigo-bg:rgba(79,70,229,.1);--indigo-border:rgba(79,70,229,.2);
+    --shadow-sm:0 1px 3px rgba(15,23,42,.08),0 1px 2px rgba(15,23,42,.05);
+    --shadow:0 4px 16px rgba(15,23,42,.09),0 2px 6px rgba(15,23,42,.05);
+    --shadow-lg:0 12px 32px rgba(15,23,42,.12),0 4px 12px rgba(15,23,42,.07);
+    --r-sm:10px;--r:14px;--r-lg:18px;
+    --border:rgba(15,23,42,.08);--border2:rgba(15,23,42,.13);
+    --today:#4f46e5;
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+  html{width:100%;overflow-x:clip;scroll-behavior:smooth;}
+  body{
+    font-family:'Heebo',system-ui,-apple-system,Arial,sans-serif;
+    direction:rtl;background:var(--bg);color:var(--text);
+    min-height:100vh;overflow-x:hidden;font-size:14px;line-height:1.5;
+  }
+
+  /* ── APP HEADER ─────────────────────────────── */
+  .appHeader{
+    position:sticky;top:0;z-index:500;
+    height:52px;background:#0f172a;
+    display:flex;align-items:center;justify-content:space-between;padding:0 20px;
+    box-shadow:0 2px 12px rgba(0,0,0,.2);
+  }
+
+  /* ── SEARCH FAB ─────────────────────────────── */
+  #searchFab{
+    position:fixed;
+    bottom:28px;left:28px;
+    z-index:9000;
+    width:52px;height:52px;
+    border-radius:50%;
+    background:var(--indigo);
+    color:#fff;
+    font-size:22px;
+    border:none;
+    cursor:pointer;
+    box-shadow:0 4px 18px rgba(99,102,241,.5);
+    display:flex;align-items:center;justify-content:center;
+    transition:transform .15s, box-shadow .15s;
+  }
+  #searchFab:hover{ transform:scale(1.08); box-shadow:0 6px 24px rgba(99,102,241,.65); }
+  #searchFab.active{ transform:scale(0.92); }
+
+  #searchFabPanel{
+    position:fixed;
+    bottom:90px;left:28px;
+    z-index:9000;
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:#1e293b;
+    border:1.5px solid rgba(255,255,255,.12);
+    border-radius:14px;
+    padding:10px 14px;
+    box-shadow:0 8px 32px rgba(0,0,0,.4);
+    opacity:0;
+    pointer-events:none;
+    transform:translateY(10px) scale(.97);
+    transition:opacity .18s ease, transform .18s ease;
+  }
+  #searchFabPanel.open{
+    opacity:1;
+    pointer-events:auto;
+    transform:translateY(0) scale(1);
+  }
+  #searchFabPanel #searchBox{
+    background:rgba(255,255,255,.08);
+    border-color:rgba(255,255,255,.18);
+    color:#fff;
+    width:200px;
+  }
+  #searchFabPanel #searchBox::placeholder{ color:rgba(255,255,255,.4); }
+  #searchFabPanel #searchBox:focus{
+    border-color:var(--indigo);
+    box-shadow:0 0 0 3px rgba(99,102,241,.3);
+    width:240px;
+  }
+  #searchFabPanel .searchIcon{ color:rgba(255,255,255,.45); }
+  #searchFabClose{
+    background:none;border:none;cursor:pointer;
+    color:rgba(255,255,255,.5);font-size:16px;padding:2px 4px;
+    border-radius:6px;transition:color .15s;flex-shrink:0;
+  }
+  #searchFabClose:hover{ color:#fff; }
+  .appTitle{display:flex;align-items:center;gap:10px;color:#fff;font-weight:800;font-size:15px;}
+  .brand-icon{
+    width:30px;height:30px;border-radius:8px;flex-shrink:0;
+    background:linear-gradient(135deg,var(--indigo),#7c3aed);
+    display:flex;align-items:center;justify-content:center;font-size:15px;
+  }
+  .appIcon{font-size:18px;}
+  .header-right{display:flex;align-items:center;gap:10px;}
+  .header-tag{font-size:11px;color:rgba(255,255,255,.4);font-weight:500;}
+  #countModeBtn{
+    display:inline-flex;align-items:center;gap:6px;
+    padding:5px 12px;border-radius:8px;border:1.5px solid rgba(255,255,255,.18);
+    background:rgba(255,255,255,.08);color:#fff;cursor:pointer;
+    font-size:12px;font-weight:700;font-family:inherit;
+    transition:background .15s,border-color .15s;white-space:nowrap;
+  }
+  #countModeBtn:hover{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.35);}
+  #countModeBtn.month-mode{background:rgba(79,70,229,.35);border-color:rgba(79,70,229,.6);}
+  #countModeIcon{font-size:13px;}
+
+  /* ── LAYOUT ──────────────────────────────────── */
+  .wrap{max-width:1400px;margin:0 auto;padding:14px 16px 40px;}
+
+  /* ── TOOLBAR (topTools) ──────────────────────── */
+  .topTools{
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    background:var(--paper);border-radius:var(--r);
+    padding:10px 14px;box-shadow:var(--shadow-sm);
+    border:1.5px solid var(--border);margin-bottom:10px;
+  }
+  .tsep{width:1px;height:24px;background:var(--border2);flex-shrink:0;}
+
+  /* Search */
+  .searchWrap{position:relative;display:flex;align-items:center;}
+  .searchIcon{position:absolute;right:9px;color:var(--muted2);font-size:13px;pointer-events:none;}
+  #searchBox{
+    padding:7px 30px 7px 10px;border-radius:var(--r-sm);
+    border:1.5px solid var(--border2);background:var(--bg);
+    font-size:13px;font-weight:500;color:var(--text);font-family:inherit;
+    outline:none;width:175px;
+    transition:border-color .15s,box-shadow .15s,width .2s;
+  }
+  #searchBox:focus{border-color:var(--indigo);box-shadow:0 0 0 3px var(--indigo-bg);width:215px;}
+  #searchBox::placeholder{color:var(--muted2);}
+
+  /* Chips */
+  .chip{
+    padding:5px 11px;border-radius:999px;border:1.5px solid var(--border2);
+    background:var(--bg);font-size:12px;font-weight:700;cursor:pointer;
+    user-select:none;transition:all .15s;white-space:nowrap;font-family:inherit;
+    color:var(--text2);display:inline-flex;align-items:center;gap:5px;
+  }
+  .chip:hover{border-color:var(--indigo);color:var(--indigo);background:var(--indigo-bg);}
+  .chip.active{background:var(--indigo-bg);border-color:var(--indigo);color:var(--indigo);}
+  .chip-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+  .chip[data-filter="casting"] .chip-dot{background:var(--casting);}
+  .chip[data-filter="laser"]   .chip-dot{background:var(--laser);}
+  .chip[data-filter="uv"]      .chip-dot{background:var(--uv);}
+  .chip[data-filter="web"]     .chip-dot{background:var(--web);}
+  .chip[data-filter="urgent"]  .chip-dot{background:var(--danger);}
+  .chip-count{
+    font-size:10px;background:rgba(0,0,0,.09);border-radius:999px;
+    padding:0 5px;min-width:16px;text-align:center;font-weight:800;
+  }
+  .chip.active .chip-count{background:rgba(79,70,229,.2);}
+
+  /* Manual close */
+  .manualClose{display:flex;gap:6px;align-items:center;}
+  #manualCloseBox{
+    width:150px;padding:7px 10px;border-radius:var(--r-sm);
+    border:1.5px solid var(--border2);background:var(--bg);color:var(--text);
+    outline:none;font-size:13px;font-family:inherit;font-weight:500;
+    transition:border-color .15s;
+  }
+  #manualCloseBox:focus{border-color:var(--indigo);box-shadow:0 0 0 3px var(--indigo-bg);}
+  #manualCloseBox::placeholder{color:var(--muted2);}
+
+  /* ── BUTTONS ─────────────────────────────────── */
+  .btn{
+    padding:7px 13px;border-radius:var(--r-sm);border:1.5px solid var(--border2);
+    background:var(--bg);color:var(--text2);cursor:pointer;font-weight:700;font-size:12px;
+    font-family:inherit;text-decoration:none;user-select:none;white-space:nowrap;
+    transition:all .15s;display:inline-flex;align-items:center;gap:5px;
+  }
+  .btn:hover{background:#e4e8f2;transform:translateY(-1px);box-shadow:var(--shadow-sm);}
+  .btn:active{transform:translateY(0);box-shadow:none;}
+  .btn.primary{background:var(--indigo-bg);border-color:var(--indigo-border);color:var(--indigo);}
+  .btn.primary:hover{background:rgba(79,70,229,.18);}
+  .btn.danger{background:var(--danger-bg);border-color:rgba(220,38,38,.2);color:var(--danger);}
+  .btn.danger:hover{background:rgba(220,38,38,.18);}
+  .btn.success{background:var(--ok-bg);border-color:rgba(22,163,74,.2);color:var(--ok);}
+  .btn.success:hover{background:rgba(22,163,74,.18);}
+  #resetBtn{background:var(--danger-bg);border-color:rgba(220,38,38,.2);color:var(--danger);}
+  #resetBtn:hover{background:rgba(220,38,38,.18);}
+  #loadFromWebBtn{display:inline-flex;align-items:center;gap:5px;}
+  #loadFromWebBtn svg{width:14px;height:14px;display:block;}
+
+  /* ── EXPORT AREA ─────────────────────────────── */
+  #exportArea{
+    background:var(--paper);border-radius:var(--r-lg);
+    box-shadow:var(--shadow-lg);padding:16px 16px 20px;
+    border:1.5px solid var(--border);
+  }
+
+  /* ── PAGE TITLE ──────────────────────────────── */
+  .monthTitle{
+    display:flex;align-items:flex-end;justify-content:space-between;
+    gap:12px;padding:4px 4px 12px;margin-bottom:4px;
+    border-bottom:1px solid var(--border);
+  }
+  .monthTitle h1{margin:0;font-size:20px;font-weight:900;color:var(--text);letter-spacing:-.2px;}
+  .monthTitle .sub{color:var(--muted);font-size:12px;white-space:nowrap;font-weight:500;}
+
+  /* ── LOAD BAR ────────────────────────────────── */
+  .monthLoad{
+    margin:10px 0 14px;height:6px;border-radius:999px;
+    background:rgba(15,23,42,.06);overflow:hidden;
+  }
+  .monthLoadFill{
+    height:100%;border-radius:999px;
+    background:linear-gradient(90deg,var(--ok) 0%,var(--laser) 55%,var(--danger) 100%);
+    width:0%;transition:width .5s cubic-bezier(.4,0,.2,1);
+  }
+
+  /* ── CALENDAR GRID ───────────────────────────── */
+  .calendar{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;}
+  .dow{
+    padding:8px 0;text-align:center;font-weight:800;font-size:12px;
+    color:var(--muted);user-select:none;letter-spacing:.5px;
+  }
+
+  /* ── DAY CELL ────────────────────────────────── */
+  .day{
+    background:var(--paper);border:1.5px solid var(--border);
+    border-radius:var(--r);padding:10px 10px 8px;
+    min-height:165px;min-width:0;overflow:visible;position:relative;
+    transition:border-color .15s,box-shadow .15s;
+  }
+  .day:hover{border-color:rgba(79,70,229,.28);box-shadow:0 4px 18px rgba(79,70,229,.07);}
+  .day.empty{visibility:hidden;}
+  .day.dropTarget{
+    border-color:var(--indigo)!important;background:#f5f4ff!important;
+    box-shadow:0 0 0 3px var(--indigo-bg)!important;
+  }
+  .day.isToday{
+    border-color:var(--today)!important;border-width:2px!important;
+    background:linear-gradient(180deg,rgba(79,70,229,.05) 0%,var(--paper) 50px)!important;
+    box-shadow:0 4px 20px rgba(79,70,229,.1)!important;
+  }
+  .day.isToday .dayNum{
+    background:var(--today);color:#fff;border-radius:7px;padding:1px 7px;
+  }
+  .todayBadge{
+    position:absolute;top:8px;left:9px;font-size:9px;font-weight:800;
+    background:var(--today);color:#fff;border-radius:4px;padding:1px 5px;
+    letter-spacing:.5px;text-transform:uppercase;
+  }
+  .dayHeader{display:flex;justify-content:space-between;align-items:flex-start;gap:6px;margin-bottom:8px;}
+  .dayNum{font-size:17px;font-weight:900;line-height:1;color:var(--text);}
+  .dayIso{color:var(--muted2);font-size:10px;margin-top:3px;font-weight:500;}
+  .loadPill{
+    display:flex;align-items:center;gap:4px;padding:3px 7px;border-radius:999px;
+    background:var(--ok-bg);font-size:10px;font-weight:800;white-space:nowrap;
+    color:var(--ok);border:1px solid rgba(22,163,74,.18);transition:all .2s;
+  }
+  .loadPill.over{background:var(--danger-bg);color:var(--danger);border-color:rgba(220,38,38,.18);}
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--ok);flex-shrink:0;}
+  .loadPill.over .dot{background:var(--danger);}
+
+  /* ── ORDER CARDS ─────────────────────────────── */
+  .ordersList{display:flex;flex-direction:column;gap:5px;}
+  .order{
+    padding:8px 9px;border-radius:9px;background:#f8f9fc;
+    border:1.5px solid var(--border);cursor:grab;user-select:none;
+    min-width:0;position:relative;
+    transition:transform .12s,box-shadow .12s,opacity .2s;
+  }
+  .order:hover{transform:translateY(-1px);box-shadow:var(--shadow);border-color:var(--border2);}
+  .order:active{cursor:grabbing;transform:scale(.97);}
+  .order.done{opacity:.4;}
+  .order.done .orderId{text-decoration:line-through;}
+  .order.fast{border-color:rgba(220,38,38,.5)!important;}
+  .order.risk{border-style:dashed!important;border-color:rgba(220,38,38,.6)!important;}
+  /* Left colored bar */
+  .order::before{
+    content:'';position:absolute;right:0;top:5px;bottom:5px;
+    width:3px;border-radius:0 999px 999px 0;background:var(--border2);
+  }
+  .order.casting::before{background:var(--casting);}
+  .order.laser::before{background:var(--laser);}
+  .order.uv::before{background:var(--uv);}
+  .order.web::before{background:var(--web);}
+  /* Type backgrounds */
+  .ordersList .order.casting{background:var(--casting-bg);border-color:var(--casting-border);}
+  .ordersList .order.laser{background:var(--laser-bg);border-color:var(--laser-border);}
+  .ordersList .order.uv{background:var(--uv-bg);border-color:var(--uv-border);}
+  .ordersList .order.web{background:var(--web-bg);border-color:var(--web-border);}
+  .ordersList .order.star{background:var(--star-bg);}
+  .orderTop{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;}
+  .leftStack{display:flex;align-items:center;gap:6px;min-width:0;flex:1;flex-wrap:wrap;}
+  .accent{display:none;}
+  .orderId{
+    font-size:13px;font-weight:800;color:var(--text);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:90px;
+    cursor:pointer;transition:color .1s;
+  }
+  .orderId:hover{color:var(--indigo);}
+  .orderId.urgent{color:var(--danger)!important;}
+  .orderId.delivered{color:var(--ok);}
+  .orderId.deskClosed{background:#fef08a;color:#713f12;border-radius:5px;padding:0 5px;font-size:12px;}
+  .orderId.hasImage::after{content:" 📷";font-size:10px;opacity:.85;}
+  .doneChk{width:15px;height:15px;flex-shrink:0;accent-color:var(--indigo);cursor:pointer;}
+  .badge{
+    display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;
+    font-size:10px;font-weight:700;white-space:nowrap;border:1px solid transparent;
+  }
+  .badge.info{background:var(--indigo-bg);color:var(--indigo);border-color:var(--indigo-border);}
+  .badge.bad{background:var(--danger-bg);color:var(--danger);border-color:rgba(220,38,38,.2);}
+  .badge.closed-desk{background:rgba(139,92,246,.12);color:#5b21b6;border-color:rgba(139,92,246,.22);}
+  .badge.closed-delivered{background:var(--ok-bg);color:var(--ok);border-color:rgba(22,163,74,.2);}
+  .statusBadge{}
+  .note{margin-top:5px;color:var(--muted);font-size:11px;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word;}
+
+  /* ── CONTROLS ────────────────────────────────── */
+  .controls{
+    margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    padding:10px 14px;border-radius:var(--r);background:var(--paper);
+    box-shadow:var(--shadow-sm);border:1.5px solid var(--border);
+  }
+  .controls label{font-size:12px;color:var(--muted);font-weight:600;}
+  .controls input[type="number"]{
+    width:80px;padding:6px 10px;border-radius:var(--r-sm);border:1.5px solid var(--border2);
+    background:var(--bg);color:var(--text);font-family:inherit;font-weight:700;
+    font-size:13px;outline:none;transition:border-color .15s;
+  }
+  .controls input[type="number"]:focus{border-color:var(--indigo);}
+  .monthNav{display:flex;gap:6px;align-items:center;}
+  #monthPicker{
+    padding:6px 10px;border-radius:var(--r-sm);border:1.5px solid var(--border2);
+    background:var(--bg);color:var(--text);font-weight:700;font-size:13px;
+    font-family:inherit;outline:none;cursor:pointer;transition:border-color .15s;
+  }
+  #monthPicker:focus{border-color:var(--indigo);}
+  #msg{font-size:12px;color:var(--muted);padding:4px 0 0;font-weight:500;width:100%;}
+
+  /* ── LEGEND ──────────────────────────────────── */
+  .legend{
+    margin-top:10px;padding:10px 14px;border-radius:var(--r);
+    background:var(--paper);box-shadow:var(--shadow-sm);border:1.5px solid var(--border);
+    display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;
+  }
+  .legendLabel{font-size:10px;font-weight:800;color:var(--muted2);text-transform:uppercase;letter-spacing:.8px;}
+  .legendItem{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--text2);font-weight:600;}
+  .swatch{width:13px;height:13px;border-radius:4px;flex-shrink:0;border:1px solid rgba(0,0,0,.1);}
+  .swatch.casting{background:var(--casting);}
+  .swatch.laser{background:var(--laser);}
+  .swatch.uv{background:var(--uv);}
+  .swatch.web{background:var(--web);}
+  .swatch.star{background:var(--star-bg);border-color:rgba(5,150,105,.2);}
+  .swatch.urgent{background:var(--danger);}
+  .swatch.loadOk{background:var(--ok);}
+  .swatch.loadOver{background:var(--danger);}
+  .swatch.isToday{background:rgba(79,70,229,.15);border:2px solid var(--indigo);}
+
+  /* ── MODALS ──────────────────────────────────── */
+  #materialModalBack{
+    position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;
+    align-items:center;justify-content:center;z-index:999999;backdrop-filter:blur(4px);
+  }
+  #materialModal{
+    width:95%;height:92%;background:var(--paper);border-radius:var(--r-lg);
+    overflow:visible;box-shadow:0 30px 80px rgba(0,0,0,.4);display:flex;flex-direction:column;
+  }
+  #materialModalHeader{
+    height:50px;background:#0f172a;color:#fff;display:flex;align-items:center;
+    justify-content:space-between;padding:0 16px;font-weight:800;font-size:14px;
+    border-radius:var(--r-lg) var(--r-lg) 0 0;flex-shrink:0;
+  }
+  #materialModalHeader button{
+    background:rgba(255,255,255,.1);border:none;color:#fff;font-size:16px;cursor:pointer;
+    width:30px;height:30px;border-radius:7px;transition:background .15s;
+    display:flex;align-items:center;justify-content:center;
+  }
+  #materialModalHeader button:hover{background:rgba(255,255,255,.2);}
+  #materialIframe{flex:1;width:100%;border:none;}
+  #imgModalBack{
+    position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;
+    align-items:center;justify-content:center;z-index:9999999;padding:20px;backdrop-filter:blur(4px);
+  }
+  #imgModal{
+    width:min(1100px,92vw);height:min(820px,92vh);background:var(--paper);
+    border-radius:var(--r-lg);overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.4);
+    display:flex;flex-direction:column;
+  }
+  #imgModalHeader{
+    height:50px;background:#0f172a;color:#fff;display:flex;align-items:center;
+    justify-content:space-between;padding:0 16px;font-weight:800;font-size:14px;
+    flex-shrink:0;user-select:none;
+  }
+  #imgModalHeader button{
+    background:rgba(255,255,255,.1);border:none;color:#fff;font-size:16px;cursor:pointer;
+    width:30px;height:30px;border-radius:7px;display:flex;align-items:center;
+    justify-content:center;transition:background .15s;
+  }
+  #imgModalHeader button:hover{background:rgba(255,255,255,.2);}
+  #imgModalBody{
+    flex:1 1 auto;background:#0b1220;display:flex;align-items:center;justify-content:center;padding:12px;
+  }
+  #imgModalBody img{max-width:100%;max-height:calc(92vh - 74px);object-fit:contain;border-radius:6px;}
+  #gsStatusModal{
+    display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);
+    align-items:center;justify-content:center;z-index:99999;backdrop-filter:blur(3px);
+  }
+
+  /* ── STARTUP ─────────────────────────────────── */
+  #startupOverlay{
+    position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.65);
+    display:none;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(6px);
+  }
+  #startupOverlay.show{display:flex;}
+  #startupOverlay .startupCard{
+    width:min(520px,96vw);background:var(--paper);border-radius:var(--r-lg);
+    box-shadow:0 24px 70px rgba(0,0,0,.35);padding:28px;text-align:center;
+  }
+  .startupTitle{font-weight:900;font-size:20px;margin-bottom:10px;}
+  .startupText{color:var(--muted);line-height:1.6;margin-bottom:20px;font-size:14px;}
+  .startupActions{display:flex;gap:10px;align-items:center;justify-content:center;}
+  #startupRetryBtn{
+    padding:11px 22px;border-radius:var(--r-sm);border:none;background:var(--indigo);
+    color:#fff;font-weight:800;font-size:14px;cursor:pointer;font-family:inherit;
+    box-shadow:0 4px 14px rgba(79,70,229,.4);transition:background .15s,transform .1s;
+  }
+  #startupRetryBtn:hover{background:#4338ca;transform:translateY(-1px);}
+  .startupHint{margin-top:12px;font-size:12px;color:var(--muted2);}
+
+  /* ── TRASH + UNDO ────────────────────────────── */
+  #trashZone{
+    position:fixed;right:20px;bottom:20px;width:140px;height:88px;
+    border-radius:var(--r);background:#1e1b4b;color:#fff;z-index:99999;
+    display:none;align-items:center;justify-content:center;flex-direction:column;gap:5px;
+    box-shadow:var(--shadow-lg);border:2px dashed rgba(255,255,255,.25);user-select:none;
+    transition:transform .15s,background .15s;
+  }
+  #trashZone .trashInner{font-size:26px;}
+  #trashZone .trashText{font-size:11px;font-weight:700;opacity:.8;}
+  #trashZone.dragOver{background:#7f1d1d;border-color:rgba(255,255,255,.6);transform:scale(1.06);}
+  #undoToast{
+    position:fixed;left:20px;bottom:20px;z-index:99999;background:#1e293b;
+    border-radius:var(--r);padding:10px 14px;display:none;align-items:center;
+    gap:10px;box-shadow:var(--shadow-lg);
+  }
+  #undoText{font-size:13px;font-weight:700;color:#e2e8f0;}
+  #undoBtn{
+    border:none;background:var(--indigo);color:#fff;font-weight:800;border-radius:8px;
+    padding:5px 10px;cursor:pointer;font-size:12px;font-family:inherit;transition:background .15s;
+  }
+  #undoBtn:hover{background:#4338ca;}
+
+  /* ── MISC ────────────────────────────────────── */
+  .webcfg{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap;}
+  .webcfg input{min-width:220px;padding:7px 10px;border:1.5px solid var(--border2);border-radius:var(--r-sm);font-family:inherit;}
+  .day *{max-width:100%;}
+  .order .webDot,.order .uvDot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:4px;vertical-align:middle;flex-shrink:0;}
+  .order .webDot{background:var(--web);}
+  .order .uvDot{background:var(--uv);}
+
+  /* ── PRINT ───────────────────────────────────── */
+  @media print{
+    .done,.order.done{text-decoration:none!important;opacity:1!important;}
+    .order{opacity:1!important;}
+    .appHeader,.topTools,.controls,.legend,#trashZone,#undoToast,#searchFab,#searchFabPanel{display:none!important;}
+  }
+
+  /* ── RESPONSIVE ──────────────────────────────── */
+  @media(max-width:960px){
+    .calendar{grid-template-columns:repeat(2,1fr);}
+    .dow{display:none;}
+    .day.empty{display:none;}
+  }
+  @media(max-width:620px){
+    .appHeader{padding:0 12px;}
+    .wrap{padding:10px 10px 30px;}
+    .manualClose{display:none;}
+    #searchFab{ bottom:20px; left:20px; }
+    #searchFabPanel{ bottom:82px; left:16px; right:16px; }
+    #searchFabPanel #searchBox{ width:100%; }
+    #searchFabPanel #searchBox:focus{ width:100%; }
+  }
+
+  /* ── PDF EXPORT MODE — applied only during html2canvas capture ── */
+  body.pdf-export-mode .order.done{
+    opacity:1 !important;
+    background:#f1f5f9 !important;
+    border-color:#cbd5e1 !important;
+    border-style:dashed !important;
+  }
+  body.pdf-export-mode .order.done .orderId{
+    text-decoration:line-through;
+    color:#64748b !important;
+  }
+  body.pdf-export-mode .order.done .badge,
+  body.pdf-export-mode .order.done .statusBadge{
+    opacity:0.55;
+  }
+  body.pdf-export-mode .order.done::before{
+    background:#cbd5e1 !important;
+  }
+  /* Keep casting/laser/uv/web colors muted but still readable */
+  body.pdf-export-mode .order.done.casting{ background:#ede9f6 !important; border-color:#c4b5fd !important; }
+  body.pdf-export-mode .order.done.laser  { background:#fef3e2 !important; border-color:#fcd34d !important; }
+  body.pdf-export-mode .order.done.uv     { background:#eff6ff !important; border-color:#bfdbfe !important; }
+  body.pdf-export-mode .order.done.web    { background:#ecfdf5 !important; border-color:#a7f3d0 !important; }
+</style>
+</head>
+
+<body>
+
+<!-- ═══ STICKY HEADER ═══ -->
+<div class="appHeader">
+  <div class="appTitle">
+    <div class="brand-icon">📅</div>
+    לוח הזמנות
+  </div>
+  <div class="header-right">
+    <button id="countModeBtn" type="button" title="החלף בין ספירה כוללת לחודשית">
+      <span id="countModeIcon">🌐</span>
+      <span id="countModeLabel">סה״כ</span>
+    </button>
+    <span class="header-tag">V45 · מערכת ניהול הזמנות</span>
+  </div>
+</div>
+
+<!-- ═══ SEARCH FAB ═══ -->
+<button id="searchFab" type="button" title="חיפוש הזמנה" aria-label="פתח חיפוש">🔍</button>
+<div id="searchFabPanel" role="search" aria-hidden="true">
+  <div class="searchWrap">
+    <span class="searchIcon">🔍</span>
+    <input id="searchBox" type="text" placeholder="חיפוש מספר הזמנה…" autocomplete="off" />
+  </div>
+  <button id="searchFabClose" type="button" aria-label="סגור חיפוש">✕</button>
+</div>
+
+<div id="startupOverlay" aria-hidden="true">
+  <div class="startupCard">
+    <div class="startupTitle">📁 בחר קובץ JSON כדי לטעון נתונים</div>
+    <div class="startupText">חייבים לבחור את קובץ ה-JSON בתחילת העבודה, כדי שכל הסטטוסים והתמונות יהיו ניידים בין מחשבים ולא ייעלמו בניקוי מטמון.</div>
+    <div class="startupActions">
+      <button id="startupRetryBtn" type="button">📂 בחר קובץ JSON</button>
+    </div>
+    <div class="startupHint" id="startupHint"></div>
+  </div>
+</div>
+
+<div class="wrap">
+  <div id="exportArea">
+
+    <div class="topTools">
+      <button class="btn primary" id="loadFromWebBtn" type="button" title="טען נתונים מאתר">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+        <span>טען</span>
+      </button>
+      <button class="btn primary" id="openMaterialCalcBtn" type="button">⚗️ חומר גלם</button>
+      <span class="tsep"></span>
+      <div class="chip" data-filter="casting"><span class="chip-dot"></span>יציקה<span class="chip-count">0</span></div>
+      <div class="chip" data-filter="laser"><span class="chip-dot"></span>לייזר<span class="chip-count">0</span></div>
+      <div class="chip" data-filter="uv"><span class="chip-dot"></span>UV<span class="chip-count">0</span></div>
+      <div class="chip" data-filter="web"><span class="chip-dot"></span>אינטרנט<span class="chip-count">0</span></div>
+      <div class="chip" data-filter="urgent"><span class="chip-dot"></span>דחוף<span class="chip-count">0</span></div>
+      <button class="btn danger" id="resetBtn" type="button" title="נקה סינון">✕ איפוס</button>
+      <span class="tsep"></span>
+      <div class="manualClose">
+        <input id="manualCloseBox" type="text" inputmode="numeric" placeholder="מספר הזמנה לסגירה…" />
+        <button class="btn success" id="manualCloseBtn" type="button">✓ סגור</button>
+        <button class="btn danger" id="manualRemoveImageBtn" type="button">🗑 הסר תמונה</button>
+      </div>
+    </div>
+
+    <div class="monthLoad"><div id="monthLoadFill" class="monthLoadFill"></div></div>
+
+    <div class="monthTitle">
+      <div>
+        <h1 id="monthTitleText">לוח הזמנות</h1>
+        <div class="sub" id="monthSubText"></div>
+      </div>
+      <div class="sub">✋ גרור הזמנה ליום אחר לשינוי תאריך אספקה</div>
+    </div>
+
+    <div class="calendar" id="calendar"></div>
+  </div>
+
+  <div class="controls" id="controls">
+    <label>קיבולת יומית:</label>
+    <input type="number" id="dailyCap" min="1" step="1" value="8" />
+    <button class="btn primary" id="toggleViewBtn" type="button">📅 תצוגה שבועית</button>
+    <div class="monthNav">
+      <button class="btn" id="prevMonthBtn" type="button">‹ קודם</button>
+      <input id="monthPicker" type="month" />
+      <button class="btn" id="nextMonthBtn" type="button">הבא ›</button>
+      <button class="btn primary" id="todayBtn" type="button">⦿ היום</button>
+    </div>
+    <button class="btn danger" id="clearBtn" type="button">🗑 נקה נתונים שמורים</button>
+    <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-inline-start:6px;cursor:pointer;">
+      <input type="checkbox" id="autoSaveJsonChk" checked style="accent-color:var(--indigo);cursor:pointer;" />
+      שמירה אוטומטית ל-JSON
+    </label>
+    <a class="btn" id="downloadJsonBtn" href="#" download="orders_cache.json">⬇ הורד JSON</a>
+    <button class="btn primary" id="downloadPdfBtn" type="button">🖨 הורד PDF A3</button>
+    <input type="file" id="orderflowCsvInput" accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.xls,application/vnd.ms-excel" style="display:none" />
+    <button class="btn primary" id="loadOrderflowCsvBtn" type="button">📥 טעינת קובץ מאורדרפלאו</button>
+  </div>
+
+  <div class="legend">
+    <span class="legendLabel">מקרא:</span>
+    <div class="legendItem"><span class="swatch casting"></span>יציקה</div>
+    <div class="legendItem"><span class="swatch laser"></span>לייזר</div>
+    <div class="legendItem"><span class="swatch uv"></span>UV</div>
+    <div class="legendItem"><span class="swatch web"></span>אינטרנט</div>
+    <div class="legendItem"><span class="swatch star"></span>הזמנה עם *</div>
+    <div class="legendItem"><span class="swatch urgent"></span><span style="color:var(--danger);font-weight:700">אדום</span> = פחות מ-5 ימי עסקים</div>
+    <div class="legendItem"><span class="swatch loadOk"></span>עומס תקין</div>
+    <div class="legendItem"><span class="swatch loadOver"></span>עומס מעל קיבולת</div>
+    <div class="legendItem"><span class="swatch isToday" style="background:rgba(79,70,229,.15);border:2px solid var(--indigo);"></span>היום</div>
+  </div>
+
+  <div id="msg"></div>
+</div>
+
+<script>
+
+(function(){
+
+  // Filters & search state
+  let activeFilters = new Set();
+  let searchQuery = "";
+
+  // Drag-outside delete confirm
+  let __dragOrderId = null;
+  let __dragDropSucceeded = false;
+
+  // ── Count mode: 'all' = סה״כ, 'month' = חודש נוכחי ────────────────────
+  let __chipCountMode = 'all'; // 'all' | 'month'
+
+  const __countModeBtn = document.getElementById('countModeBtn');
+  const __countModeIcon = document.getElementById('countModeIcon');
+  const __countModeLabel = document.getElementById('countModeLabel');
+  if (__countModeBtn){
+    __countModeBtn.addEventListener('click', ()=>{
+      __chipCountMode = __chipCountMode === 'all' ? 'month' : 'all';
+      const isMonth = __chipCountMode === 'month';
+      __countModeBtn.classList.toggle('month-mode', isMonth);
+      __countModeIcon.textContent = isMonth ? '📅' : '🌐';
+      __countModeLabel.textContent = isMonth ? 'חודש' : 'סה״כ';
+      updateChipCounts();
+    });
+  }
+
+  function updateChipCounts(){
+    // Determine filter set: all orders, or only current displayed month
+    const monthPicker = document.getElementById('monthPicker');
+    let monthPrefix = null;
+    if (__chipCountMode === 'month' && monthPicker && monthPicker.value){
+      // monthPicker.value = "YYYY-MM"
+      monthPrefix = monthPicker.value; // e.g. "2025-06"
+    }
+
+    const counts = {casting:0,laser:0,uv:0,web:0,urgent:0};
+    for (const o of orders){
+      if (!o.supplyISO) continue;
+      if (monthPrefix && !o.supplyISO.startsWith(monthPrefix)) continue;
+      const st = String(o.status||"").replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g,"").replace(/\u00A0/g," ").toLowerCase().replace(/\s+/g," ").trim();
+      if (st.includes("\u05d9\u05e6\u05d9\u05e7\u05d4")) counts.casting++;
+      if (st.includes("\u05dc\u05d9\u05d9\u05d6\u05e8")) counts.laser++;
+      if (st.includes("uv")||st.includes("\u05d4\u05d3\u05e4\u05e1")) counts.uv++;
+      if (st.includes("\u05d0\u05d9\u05e0\u05d8\u05e8\u05e0\u05d8")) counts.web++;
+      if (!o.done && businessDaysUntil(o.supplyISO)<5) counts.urgent++;
+    }
+    document.querySelectorAll(".chip[data-filter]").forEach(chip=>{
+      const cc = chip.querySelector(".chip-count");
+      if (cc) cc.textContent = counts[chip.dataset.filter]??0;
+    });
+  }
+
+  document.querySelectorAll(".chip").forEach(chip=>{
+    chip.addEventListener("click", ()=>{
+      chip.classList.toggle("active");
+      const f = chip.dataset.filter;
+      chip.classList.contains("active") ? activeFilters.add(f) : activeFilters.delete(f);
+      render();
+    });
+  });
+
+  const searchBox = document.getElementById("searchBox");
+  if (searchBox){
+    let __searchTimer = null;
+    searchBox.addEventListener("input", ()=>{
+      clearTimeout(__searchTimer);
+      __searchTimer = setTimeout(()=>{
+        searchQuery = searchBox.value.trim();
+        render();
+      }, 80);
+    });
+  }
+
+  // ── Search FAB ────────────────────────────────────────────────────────
+  (function(){
+    const fab     = document.getElementById("searchFab");
+    const panel   = document.getElementById("searchFabPanel");
+    const closeBtn= document.getElementById("searchFabClose");
+    const box     = document.getElementById("searchBox");
+    if (!fab || !panel) return;
+
+    let __viewModeBeforeSearch = null; // שומר תצוגה לפני פתיחת חיפוש
+
+    function openPanel(){
+      __viewModeBeforeSearch = viewMode; // שמור תצוגה נוכחית
+      panel.classList.add("open");
+      fab.classList.add("active");
+      fab.setAttribute("aria-expanded","true");
+      panel.setAttribute("aria-hidden","false");
+      setTimeout(()=> box && box.focus(), 50);
+    }
+    function closePanel(){
+      panel.classList.remove("open");
+      fab.classList.remove("active");
+      fab.setAttribute("aria-expanded","false");
+      panel.setAttribute("aria-hidden","true");
+
+      // אפס חיפוש
+      if (box) box.value = "";
+      searchQuery = "";
+
+      // חזור להיום (ובתצוגה שהייתה לפני החיפוש)
+      const restoreMode = __viewModeBeforeSearch || viewMode;
+      __viewModeBeforeSearch = null;
+      viewMode = restoreMode;
+      if (toggleViewBtn) toggleViewBtn.textContent = viewMode === 'week' ? "תצוגה חודשית" : "תצוגה שבועית";
+      try{ updateNavLabels(); }catch(e){}
+      __jumpToISO(toISO(new Date()), {forceWeek: false});
+    }
+    fab.addEventListener("click", ()=> panel.classList.contains("open") ? closePanel() : openPanel());
+    if (closeBtn) closeBtn.addEventListener("click", closePanel);
+    document.addEventListener("keydown", e=>{ if (e.key==="Escape") closePanel(); });
+    // Click outside closes panel
+    document.addEventListener("pointerdown", e=>{
+      if (panel.classList.contains("open") && !panel.contains(e.target) && e.target !== fab)
+        closePanel();
+    });
+  })();
+
+  const resetBtn = document.getElementById("resetBtn");
+  if (resetBtn){
+    resetBtn.addEventListener("click", ()=>{
+      activeFilters = new Set();
+      document.querySelectorAll(".chip").forEach(c=>c.classList.remove("active"));
+      searchQuery = "";
+      if (searchBox) searchBox.value = "";
+      render();
+    });
+  }
+
+
+  if (typeof XLSX === "undefined") { msg("שגיאה: xlsx.full.min.js חסר."); return; }
+
+  const STORAGE_KEY = "orders_cache_v2";
+  const STORAGE_META_KEY = "orders_cache_v2_meta";
+
+  // ---- Persist to a real JSON file on disk (File System Access API) ----
+  // Works in Chrome/Edge. If not supported, the app falls back to manual JSON download only.
+  let __jsonFileHandle = null;
+  let __needsPermissionRenew = false;
+// ---- Order Images (portable: embedded in JSON as Base64 Data URL) ----
+// Goal: image association must work on ANY PC when you copy the HTML + JSON files.
+// We store an optimized (downscaled + compressed) version of the image directly on the order object:
+//   o.imageData  -> full image Data URL (webp/jpeg)
+//   o.imageThumb -> small preview Data URL (webp/jpeg) (reserved for future UI; not required)
+//
+// This avoids local filesystem paths / directory handles.
+//
+// Optimization strategy:
+// - Downscale large images (max dimension) before encoding.
+// - Prefer WebP when supported; fallback to JPEG.
+// - Reasonable quality to keep JSON size down while still readable.
+
+function __pickImageFile(){
+  return new Promise((resolve)=>{
+    const inp = document.createElement("input");
+    inp.type = "file";
+    inp.accept = "image/*";
+    inp.style.display = "none";
+    document.body.appendChild(inp);
+    inp.addEventListener("change", ()=>{
+      const f = inp.files && inp.files[0] ? inp.files[0] : null;
+      inp.remove();
+      resolve(f);
+    });
+    inp.click();
+  });
+}
+
+let __imgObjectUrl = null;
+
+function __openImgModal(title, blobOrUrl){
+  const back = document.getElementById("imgModalBack");
+  const titleEl = document.getElementById("imgModalTitle");
+  const img = document.getElementById("imgModalImg");
+  if (!back || !titleEl || !img) return;
+
+  titleEl.textContent = title || "תמונה להזמנה";
+  if (__imgObjectUrl){ try{ URL.revokeObjectURL(__imgObjectUrl); }catch(e){} __imgObjectUrl = null; }
+
+  if (typeof blobOrUrl === "string"){
+    img.src = blobOrUrl;
+  } else {
+    __imgObjectUrl = URL.createObjectURL(blobOrUrl);
+    img.src = __imgObjectUrl;
+  }
+  back.style.display = "flex";
+}
+
+function __closeImgModal(){
+  const back = document.getElementById("imgModalBack");
+  const img = document.getElementById("imgModalImg");
+  if (img) img.src = "";
+  if (__imgObjectUrl){ try{ URL.revokeObjectURL(__imgObjectUrl); }catch(e){} __imgObjectUrl = null; }
+  if (back) back.style.display = "none";
+}
+
+let __webpSupport = null;
+function __supportsWebp(){
+  if (__webpSupport !== null) return __webpSupport;
+  try{
+    const c = document.createElement("canvas");
+    c.width = 2; c.height = 2;
+    const d = c.toDataURL("image/webp");
+    __webpSupport = (typeof d === "string" && d.indexOf("data:image/webp") === 0);
+  }catch(e){
+    __webpSupport = false;
+  }
+  return __webpSupport;
+}
+
+function __readBlobAsDataURL(blob){
+  return new Promise((resolve, reject)=>{
+    const r = new FileReader();
+    r.onload = ()=> resolve(String(r.result || ""));
+    r.onerror = ()=> reject(r.error || new Error("read failed"));
+    r.readAsDataURL(blob);
+  });
+}
+
+async function __loadImageBitmap(file){
+  // Fast path
+  if (window.createImageBitmap){
+    try{ return await createImageBitmap(file); }catch(e){}
+  }
+  // Fallback path
+  const url = URL.createObjectURL(file);
+  try{
+    const img = await new Promise((resolve, reject)=>{
+      const i = new Image();
+      i.onload = ()=> resolve(i);
+      i.onerror = ()=> reject(new Error("Image load failed"));
+      i.src = url;
+    });
+    return img;
+  } finally {
+    try{ URL.revokeObjectURL(url); }catch(e){}
+  }
+}
+
+async function __encodeOptimized(file, maxDim, quality){
+  const bmp = await __loadImageBitmap(file);
+  const w0 = bmp.width || bmp.naturalWidth || 1;
+  const h0 = bmp.height || bmp.naturalHeight || 1;
+
+  const scale = Math.min(1, maxDim / Math.max(w0, h0));
+  const w = Math.max(1, Math.round(w0 * scale));
+  const h = Math.max(1, Math.round(h0 * scale));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+
+  const ctx = canvas.getContext("2d", { alpha: false, desynchronized: true });
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(bmp, 0, 0, w, h);
+
+  const type = __supportsWebp() ? "image/webp" : "image/jpeg";
+
+  const blob = await new Promise((resolve)=>{
+    // Quality only meaningful for lossy formats (webp/jpeg)
+    canvas.toBlob((b)=> resolve(b), type, quality);
+  });
+
+  // Some browsers can return null blob; fallback to PNG (bigger).
+  if (!blob){
+    const data = canvas.toDataURL("image/png");
+    return { dataUrl: data, mime: "image/png", bytes: data.length };
+  }
+
+  const dataUrl = await __readBlobAsDataURL(blob);
+  return { dataUrl, mime: type, bytes: blob.size };
+}
+
+async function __attachImageToOrder(o){
+  if (!o || !o.orderId) return;
+
+  // If already linked -> show it.
+  if (o.imageData){
+    __openImgModal(`הזמנה ${o.orderId}`, o.imageData);
+    return;
+  }
+
+  // Legacy (old local IMAGES approach) -> force reattach to make it portable
+  if (o.imageFile && !o.imageData){
+    msg("לתמונה הזו היה קישור מקומי. כדי שזה יעבוד בכל מחשב, בחר תמונה מחדש (היא תשמר בתוך ה-JSON).");
+  }
+
+  const f = await __pickImageFile();
+  if (!f) return;
+
+  try{
+    // Full image for viewing
+    const full = await __encodeOptimized(f, 1400, 0.78);
+    // Thumb for potential future UI (small + fast)
+    const thumb = await __encodeOptimized(f, 420, 0.72);
+
+    o.imageData = full.dataUrl;
+    o.imageThumb = thumb.dataUrl;
+    o.imageMime = full.mime;
+    o.imageBytes = full.bytes;
+    o.imageAt = new Date().toISOString();
+
+    // Clean legacy field to avoid confusion
+    if (o.imageFile) delete o.imageFile;
+
+    await saveOrdersToStorage(orders,{});
+    render();
+
+    __openImgModal(`הזמנה ${o.orderId}`, o.imageData);
+    msg("התמונה שויכה להזמנה ונשמרה בתוך ה-JSON (נייד לכל מחשב).");
+  }catch(e){
+    console.error(e);
+    msg("שיוך תמונה נכשל.");
+  }
+}
+
+  async function __ensureJsonFileHandle(){
+    if (!__jsonFileHandle) return null;
+    try{
+      const p = await __jsonFileHandle.queryPermission({mode:"readwrite"});
+      // אם permission פג — לא קוראים requestPermission כי אסור מחוץ ל-user gesture
+      // מחזירים את ה-handle בכל מקרה; הכתיבה תיכשל עם SecurityError אם פג
+    }catch(e){ /* ignore */ }
+    return __jsonFileHandle;
+  }
+
+  
+
+
+
+  
+  
+
+
+
+
+function __toBool(v){
+  if (v === true) return true;
+  if (v === false || v == null) return false;
+  if (typeof v === "number") return v !== 0;
+  if (typeof v === "string"){
+    const s = v.trim().toLowerCase();
+    if (s === "" ) return false;
+    if (["true","1","yes","y","on","✓","checked"].includes(s)) return true;
+    if (["false","0","no","n","off","×","unchecked"].includes(s)) return false;
+  }
+  return !!v;
+}
+
+function __shiftWeekendToThursdayISO(iso){
+  if (!iso || typeof iso !== "string") return iso;
+  // Expect YYYY-MM-DD
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  const d = new Date(iso + "T00:00:00");
+  if (Number.isNaN(d.getTime())) return iso;
+  const day = d.getDay(); // 0 Sun ... 6 Sat
+  if (day === 5) d.setDate(d.getDate() - 1); // Fri -> Thu
+  else if (day === 6) d.setDate(d.getDate() - 2); // Sat -> Thu
+  return toISO(d);
+}
+
+function __normalizeOrders(list){
+
+  if (!Array.isArray(list)) return [];
+  return list.map(o=>{
+    const x = (o && typeof o==="object") ? {...o} : {};
+    // unify done flag to boolean
+    if ("done" in x) x.done = __toBool(x.done);
+    if ("closed" in x && !("done" in x)) x.done = __toBool(x.closed);
+    // keep images as-is (base64)
+    if (x.imageData && typeof x.imageData !== "string") delete x.imageData;
+    if (x.imageThumb && typeof x.imageThumb !== "string") delete x.imageThumb;
+    // cleanup legacy local-only pointer
+    if (x.imageFile) delete x.imageFile;
+
+    // Move any Fri/Sat supply date to the prior Thursday
+    if (typeof x.supplyISO === "string") x.supplyISO = __shiftWeekendToThursdayISO(x.supplyISO);
+
+    return x;
+  });
+}
+
+
+// ── אופטימיזציה אוטומטית לפני כל שמירה ──────────────────────────────
+// מקטינה תמונות, מסירה שדות ריקים ו-thumbnails, מחזירה עותק נקי.
+async function __optimizeOrdersForSave(list){
+  const MAX_DIM = 1000;  // פיקסלים מקסימום לצד ארוך
+  const QUALITY  = 0.55; // איכות WebP (0-1)
+
+  // WebP support (cached)
+  if (__optimizeOrdersForSave.__webp === undefined){
+    try{
+      const c = document.createElement("canvas"); c.width=2; c.height=2;
+      __optimizeOrdersForSave.__webp = c.toDataURL("image/webp").startsWith("data:image/webp");
+    }catch(e){ __optimizeOrdersForSave.__webp = false; }
+  }
+  const useWebp = __optimizeOrdersForSave.__webp;
+
+  async function recompressDataUrl(dataUrl){
+    if (!dataUrl || typeof dataUrl !== "string") return dataUrl;
+    try{
+      // Load image
+      const img = await new Promise((res, rej)=>{
+        const i = new Image();
+        i.onload = ()=> res(i);
+        i.onerror = ()=> rej(new Error("load failed"));
+        i.src = dataUrl;
+      });
+
+      const w0 = img.naturalWidth  || img.width  || 1;
+      const h0 = img.naturalHeight || img.height || 1;
+      const scale = Math.min(1, MAX_DIM / Math.max(w0, h0));
+      const w = Math.max(1, Math.round(w0 * scale));
+      const h = Math.max(1, Math.round(h0 * scale));
+
+      const canvas = document.createElement("canvas");
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext("2d", {alpha:false});
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, 0, 0, w, h);
+
+      const mime = useWebp ? "image/webp" : "image/jpeg";
+      const blob = await new Promise(res => canvas.toBlob(res, mime, QUALITY));
+      if (!blob) return dataUrl; // fallback: keep original
+
+      // Only use recompressed if it's actually smaller
+      return await new Promise((res, rej)=>{
+        const r = new FileReader();
+        r.onload = ()=> res(String(r.result));
+        r.onerror = ()=> rej(r.error);
+        r.readAsDataURL(blob);
+      });
+    }catch(e){
+      return dataUrl; // on any error keep original
+    }
+  }
+
+  const result = [];
+  for (const o of list){
+    if (!o || typeof o !== "object") continue;
+    const clean = {};
+    for (const k of Object.keys(o)){
+      const v = o[k];
+      // Drop thumbnail, imageMime, imageBytes — not needed at runtime
+      if (k === "imageThumb" || k === "imageMime" || k === "imageBytes") continue;
+      // Drop null / empty string / NaN values
+      if (v === null || v === undefined || v === "") continue;
+      if (typeof v === "number" && isNaN(v)) continue;
+      clean[k] = v;
+    }
+    // Recompress imageData if present
+    if (clean.imageData){
+      clean.imageData = await recompressDataUrl(clean.imageData);
+    }
+    result.push(clean);
+  }
+  return result;
+}
+
+async function saveOrdersJsonToDisk(silent){
+    const h = await __ensureJsonFileHandle();
+    if (!h) return;
+    try{
+      const optimized = await __optimizeOrdersForSave(orders);
+      const w = await h.createWritable();
+      await w.write(JSON.stringify(optimized));
+      await w.close();
+      __needsPermissionRenew = false;
+      if (!silent) msg("נשמר לקובץ JSON.");
+    }catch(e){
+      if ((e.name === "SecurityError" || e.name === "NotAllowedError") && !__needsPermissionRenew){
+        // permission פג — מציגים toast עם כפתור; הלחיצה היא user gesture ומאפשרת requestPermission
+        __needsPermissionRenew = true;
+        const undoBtn = document.getElementById("undoBtn");
+        const undoText = document.getElementById("undoText");
+        const undoToast = document.getElementById("undoToast");
+        if (undoToast && undoText && undoBtn){
+          undoText.textContent = "פג אישור לקובץ JSON — לחץ כאן לחידוש";
+          undoBtn.style.display = "none";
+          undoToast.classList.add("show");
+          undoToast.style.cursor = "pointer";
+          undoToast.onclick = async ()=>{
+            undoToast.onclick = null;
+            undoToast.classList.remove("show");
+            try{
+              const r = await __jsonFileHandle.requestPermission({mode:"readwrite"});
+              if (r === "granted"){
+                __needsPermissionRenew = false;
+                await saveOrdersJsonToDisk(false);
+              }
+            }catch(ex){ console.warn("permission renew failed", ex); }
+          };
+        }
+      } else if (e.name !== "SecurityError" && e.name !== "NotAllowedError"){
+        __jsonFileHandle = null;
+        console.error("saveOrdersJsonToDisk:", e);
+      }
+    }
+  }
+
+  async function tryLoadOrdersFromDisk(){
+    const h = await __ensureJsonFileHandle();
+    if (!h) return false;
+    try{
+      const f = await h.getFile();
+      const txt = await f.text();
+      if (!txt || !txt.trim()) return false;
+      const parsed = JSON.parse(txt);
+      if (!Array.isArray(parsed)) return false;
+      orders = __normalizeOrders(parsed);
+      await saveOrdersToStorage(orders, { lastImportedFrom: "disk", lastImportedAt: new Date().toISOString() });
+      render();
+      msg("נטענו נתונים מקובץ ה-JSON.");
+      return true;
+    }catch(e){
+      return false;
+    }
+  }
+
+
+  const COL_ORDER = "מספר הזמנה";
+  const COL_DATE  = "תאריך אספקה";
+  const COL_NOTES = "הערות";
+  const COL_DAYS  = "ימי עבודה";
+  const COL_ENTRY = "תאריך כניסה";
+  const COL_STATUS = "סטטוס";
+  // physical entry date column (accept a few common header variants)
+  const COL_ENTRY_PHYS = ["תאריך כניסה פיזי","כניסה פיזי","תאריך כניסה פיזית","כניסה פיזית"];
+
+  // ---- Column name matching (robust for Google Sheets / hidden characters) ----
+  function normHeader(s){
+    return String(s ?? "")
+      .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, "")   // bidi marks
+      .replace(/\u00A0/g, " ")                                        // NBSP
+      .replace(/[()\[\]{}]/g, " ")                                   // brackets
+      .replace(/[.:;,!?]/g, " ")                                       // punctuation
+      .replace(/["'׳״`]/g, "")                                         // quotes/geresh
+      .replace(/[\-–—_\/\\]/g, " ")                                // dashes/slashes -> space
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
+  }
+
+  const COL_ORDER_ALIASES = ["מספר הזמנה","מס הזמנה","מס׳ הזמנה","מס' הזמנה","הזמנה","order","order id","order number"];
+  const COL_DATE_ALIASES  = ["תאריך אספקה","תאריך אספקה מבוקש","אספקה","תאריך משלוח","delivery date","ship date","date"];
+  const COL_NOTES_ALIASES = ["הערות","הערה","notes","note","comments","comment"];
+  const COL_DAYS_ALIASES  = ["ימי עבודה","ימי-עבודה","ימים עבודה","work days","workdays","days"];
+  const COL_ENTRY_ALIASES = ["תאריך כניסה","כניסה","entry date","entered","תאריך הזמנה","תאריך יצירה"];
+  const COL_ENTRY_PHYS_ALIASES = ["תאריך כניסה פיזי","כניסה פיזי","תאריך כניסה פיזית","כניסה פיזית","physical entry","physical received"];
+  const COL_STATUS_ALIASES = ["סטטוס","סטטוס עבודה","status","state"];
+
+  function indexOfHeader(headerRow, aliases){
+    const normRow = headerRow.map(normHeader);
+    for (const a of aliases){
+      const an = normHeader(a);
+      // exact match first
+      let j = normRow.indexOf(an);
+      if (j !== -1) return j;
+
+      // fuzzy contains match (handles extra text like "(מבוקש)" or colons)
+      for (let k=0;k<normRow.length;k++){
+        const cn = normRow[k];
+        if (!cn) continue;
+        if (cn.includes(an) || (an.length >= 4 && an.includes(cn))) return k;
+      }
+    }
+    return -1;
+  }
+
+
+
+  function buildIdx(headerRow){
+    return {
+      o: indexOfHeader(headerRow, COL_ORDER_ALIASES),
+      d: indexOfHeader(headerRow, COL_DATE_ALIASES),
+      n: indexOfHeader(headerRow, COL_NOTES_ALIASES),
+      w: indexOfHeader(headerRow, COL_DAYS_ALIASES),
+      e: indexOfHeader(headerRow, COL_ENTRY_ALIASES),
+      p: indexOfHeader(headerRow, COL_ENTRY_PHYS_ALIASES),
+      s: indexOfHeader(headerRow, COL_STATUS_ALIASES),
+    };
+  }
+
+
+
+  const WORKDAYS = new Set([0,1,2,3,4]); // א-ה
+  const UV_PATTERNS = ["UV", "UV", "uv"];
+
+  // Israeli "Moadim" (non-working days) – embedded list (major Jewish holidays + Yom HaAtzmaut)
+  // Source dates compiled from timeanddate.com yearly calendars for Israel.
+  // NOTE: If you want to extend beyond these years, we can append more dates.
+  const IL_HOLIDAYS = new Set([
+    // 2025
+    "2025-04-13","2025-04-19","2025-06-02","2025-09-23","2025-09-24","2025-10-02","2025-10-07","2025-10-14","2025-05-01",
+    // 2026
+    "2026-04-02","2026-04-08","2026-05-22","2026-09-12","2026-09-13","2026-09-21","2026-09-26","2026-10-03","2026-04-22",
+    // 2027
+    "2027-04-22","2027-04-28","2027-06-11","2027-10-02","2027-10-03","2027-10-11","2027-10-16","2027-10-23","2027-05-12"
+  ]);
+
+  function isBusinessDay(d){
+    const day = d.getDay(); // 0=Sun ... 6=Sat
+    if (day === 5 || day === 6) return false; // Fri/Sat off
+    const iso = toISO(d);
+    if (IL_HOLIDAYS.has(iso)) return false;
+    return true;
+  }
+
+  // Business days from tomorrow up to and including target date (if business day)
+  
+  function businessDaysBetween(startISO, endISO){
+    const s = new Date(startISO + "T00:00:00");
+    const e = new Date(endISO + "T00:00:00");
+    if (isNaN(s) || isNaN(e) || e < s) return 0;
+    let c = 0;
+    const d = new Date(s);
+    while (d <= e){
+      if (isBusinessDay(d)) c++;
+      d.setDate(d.getDate() + 1);
+    }
+    return c;
+  }
+
+  
+  function cardHoverTitle(o){
+    const bina = String(o.binaEntry ?? "").trim();
+    const wd = String(o.workDaysExtra ?? o.workDays ?? "").trim();
+    const diff = String(o.entryDiff ?? "").trim();
+
+    return `כניסה בבינה - ${bina || "—"}\nימי עבודה - ${wd || "—"}\nהפרש כניסה - ${diff || "—"}`;
+  }
+
+  function orderHoverTitle(o, supplyISO){
+    const entry = o.entryISO ? String(o.entryISO) : inferEntryISO();
+    const today = toISO(new Date());
+    const bd = businessDaysBetween(entry, today);
+    const cd = Math.floor((new Date(today+"T00:00:00") - new Date(entry+"T00:00:00")) / 86400000);
+    const until = businessDaysUntil(supplyISO);
+    return `כניסה: ${entry} | מהיום: ${bd} ימי עסקים (${cd} ימים) | עד אספקה: ${until} ימי עסקים`;
+  }
+
+  function businessDaysUntil(targetISO){
+    const start = new Date(toISO(new Date()) + "T00:00:00");
+    const target = new Date(targetISO + "T00:00:00");
+    if (isNaN(start) || isNaN(target)) return 9999;
+    if (target < start) return 0;
+
+    let c = 0;
+    const d = new Date(start);
+    d.setDate(d.getDate() + 1);
+    while (d <= target){
+      if (isBusinessDay(d)) c++;
+      d.setDate(d.getDate() + 1);
+    }
+    return c;
+  }
+
+
+  let orders = []; // loaded from JSON (no browser storage)
+  // In-memory only (no browser storage)
+  let __lastImportSig = null;
+  let __lastImportChanged = 0;
+  let __lastImportedAt = null;
+  let __autoSaveJsonEnabled = true;
+
+
+  // ---- Utilities ----
+  function digitsOnly(v){
+    return String(v ?? "").replace(/\D/g,"");
+  }
+  function orderHasNumber(order, targetDigits){
+    if (!targetDigits) return false;
+    // Common keys first (fast path)
+    const keys = ["orderId","orderNumber","id","number","glupa","code"];
+    for (const k of keys){
+      if (k in order){
+        const d = digitsOnly(order[k]);
+        if (d && d === targetDigits) return true;
+      }
+    }
+    // Fallback: scan primitive fields
+    for (const k in order){
+      const val = order[k];
+      if (typeof val === "string" || typeof val === "number"){
+        const d = digitsOnly(val);
+        if (d && d === targetDigits) return true;
+      }
+    }
+    return false;
+  }
+
+  // ---- Simple toast using existing undoToast UI (no undo button) ----
+  let __flashTimer = null;
+  function flashToast(msg, ms=2600){
+    const toast = document.getElementById("undoToast");
+    const t = document.getElementById("undoText");
+    const btn = document.getElementById("undoBtn");
+    if (!toast || !t) return;
+    if (__flashTimer) clearTimeout(__flashTimer);
+
+    const prevBtnDisplay = btn ? btn.style.display : "";
+    if (btn) btn.style.display = "none";
+
+    t.textContent = msg;
+    toast.style.display = "flex";
+    __flashTimer = setTimeout(()=>{
+      toast.style.display = "none";
+      if (btn) btn.style.display = prevBtnDisplay;
+    }, ms);
+  }
+
+  // ---- Manual close UI ----
+  const manualCloseBox = document.getElementById("manualCloseBox");
+  const manualCloseBtn = document.getElementById("manualCloseBtn");
+  const manualRemoveImageBtn = document.getElementById("manualRemoveImageBtn");
+
+  async function closeOrderManually(){
+    const raw = manualCloseBox ? manualCloseBox.value : "";
+    const target = digitsOnly(raw).trim();
+    if (!target){
+      flashToast("הזן מספר הזמנה לסגירה");
+      return;
+    }
+
+    const order = orders.find(o => orderHasNumber(o, target));
+    if (!order){
+      flashToast("לא נמצאה הזמנה: " + target);
+      return;
+    }
+
+    let changed = 0;
+    if (!order.done){ order.done = true; changed++; }
+    if (!order.deskClosed){ order.deskClosed = true; changed++; }
+    // Mark reason so UI can differentiate if you want later
+    order.closedReason = "manual";
+
+    await saveOrdersToStorage();
+    render();
+
+    flashToast(changed ? ("נסגרה הזמנה " + target) : ("הזמנה " + target + " כבר סגורה"));
+    if (manualCloseBox) manualCloseBox.value = "";
+  }
+
+  async function removeImageManually(){
+    const raw = manualCloseBox ? manualCloseBox.value : "";
+    const target = digitsOnly(raw).trim();
+    if (!target){
+      flashToast("הזן מספר הזמנה להסרת תמונה");
+      return;
+    }
+
+    const order = orders.find(o => orderHasNumber(o, target));
+    if (!order){
+      flashToast("לא נמצאה הזמנה: " + target);
+      return;
+    }
+
+    const had = !!(order.imageData || order.imageThumb || order.imageFile);
+    delete order.imageData;
+    delete order.imageThumb;
+    delete order.imageFile;
+    delete order.imageAt;
+
+    // also clear any legacy keys we might have used in older versions
+    delete order.imageUrl;
+    delete order.imagePath;
+
+    await saveOrdersToStorage();
+    render();
+
+    flashToast(had ? ("הוסרה תמונה מהזמנה " + target) : ("אין תמונה להסרה בהזמנה " + target));
+    if (manualCloseBox) manualCloseBox.value = "";
+  }
+
+  if (manualCloseBtn) manualCloseBtn.addEventListener("click", closeOrderManually);
+  if (manualRemoveImageBtn) manualRemoveImageBtn.addEventListener("click", removeImageManually);
+if (manualCloseBox) manualCloseBox.addEventListener("keydown", (e)=>{
+    if (e.key === "Enter") closeOrderManually();
+  });
+
+
+
+  let viewMode = 'week'; // 'month' | 'week'
+  let weekAnchorISO = (function(){
+    const t = new Date();
+    return toISO(t);
+  })();
+
+  let selectedMonth = (function(){
+
+  // Filters & search state
+  let activeFilters = new Set();
+  let searchQuery = "";
+
+  document.querySelectorAll(".chip").forEach(chip=>{
+    chip.addEventListener("click", ()=>{
+      chip.classList.toggle("active");
+      const f = chip.dataset.filter;
+      chip.classList.contains("active") ? activeFilters.add(f) : activeFilters.delete(f);
+      render();
+    });
+  });
+
+  const searchBox = document.getElementById("searchBox");
+  if (searchBox){
+    searchBox.addEventListener("input", ()=>{
+      searchQuery = searchBox.value.trim();
+      render();
+    });
+  }
+
+  const resetBtn = document.getElementById("resetBtn");
+  if (resetBtn){
+    resetBtn.addEventListener("click", ()=>{
+      activeFilters = new Set();
+      document.querySelectorAll(".chip").forEach(c=>c.classList.remove("active"));
+      searchQuery = "";
+      if (searchBox) searchBox.value = "";
+      render();
+    });
+  }
+
+
+    const t = new Date();
+    return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}`;
+  })();
+
+  const capInput = document.getElementById("dailyCap");
+  const dlBtn = document.getElementById("downloadJsonBtn");
+  const monthTitle = document.getElementById("monthTitleText");
+  const monthSub = document.getElementById("monthSubText");
+
+  const monthPicker = document.getElementById("monthPicker");
+  const prevMonthBtn = document.getElementById("prevMonthBtn");
+  const nextMonthBtn = document.getElementById("nextMonthBtn");
+  const toggleViewBtn = document.getElementById('toggleViewBtn');
+  if (monthPicker) monthPicker.value = selectedMonth;
+const loadFromWebBtn = document.getElementById("loadFromWebBtn");
+  if (loadFromWebBtn) loadFromWebBtn.addEventListener("click", loadFromWeb);
+  capInput.addEventListener("change", render);
+  document.getElementById("downloadPdfBtn").addEventListener("click", downloadMonthPDF);
+
+  // ---- Orderflow CSV import ----
+  const orderflowCsvInput = document.getElementById("orderflowCsvInput");
+  const loadOrderflowCsvBtn = document.getElementById("loadOrderflowCsvBtn");
+
+  function __orderKey(v){
+    // Take the FIRST digit run only (e.g. "4160/1" => "4160")
+    const m = String(v ?? "").match(/\d+/);
+    return m ? m[0] : "";
+  }
+
+  function __normHeb(s){
+    return String(s ?? "")
+      .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, "")
+      .replace(/\u00A0/g, " ")
+      .trim()
+      .replace(/\s+/g, " ");
+  }
+
+  function __parseCSVLine(line, delim){
+    // Minimal CSV parser supporting quotes
+    const out = [];
+    let cur = "";
+    let inQ = false;
+    for (let i=0;i<line.length;i++){
+      const ch = line[i];
+      if (ch === '"'){
+        if (inQ && line[i+1] === '"'){ cur += '"'; i++; }
+        else { inQ = !inQ; }
+      }else if (!inQ && ch === delim){
+        out.push(cur);
+        cur = "";
+      }else{
+        cur += ch;
+      }
+    }
+    out.push(cur);
+    return out;
+  }
+
+  async function importOrderflowFile(file){
+    const name = (file?.name || "").toLowerCase();
+    const isXlsx = name.endsWith(".xlsx") || name.endsWith(".xls");
+
+    const sig = `${file.name}|${file.size}|${file.lastModified||0}`;
+    if (__lastImportSig === sig && __lastImportChanged === 0){
+      msg(`הקובץ הזה כבר נטען ולא שינה כלום: ${file.name}. מדלג.`);
+      return;
+    }
+    const statusById = new Map(); // digits -> status
+
+    if (isXlsx){
+      // XLSX: A = order id, F = status
+      const data = await file.arrayBuffer();
+      const wb = XLSX.read(new Uint8Array(data), { type: "array" });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: true });
+
+      for (let i=0;i<aoa.length;i++){
+        const r = aoa[i] || [];
+        const orderA = r[0] ?? "";
+        const statusF = r[5] ?? "";
+        const key = __orderKey(orderA);
+        if (!key) continue;
+        statusById.set(key, __normHeb(statusF));
+      }
+    } else {
+      // CSV: try to be flexible. Prefer header-based detection, fallback to A/F.
+      const text = await file.text();
+      const raw = text.replace(/^\uFEFF/, ""); // strip BOM
+      const lines = raw.split(/\r?\n/).filter(l => l.trim().length > 0);
+      if (!lines.length){
+        msg("קובץ ריק.");
+        return;
+      }
+
+      // Detect delimiter (comma vs semicolon)
+      const head = lines[0];
+      const commaCount = (head.match(/,/g) || []).length;
+      const semiCount  = (head.match(/;/g) || []).length;
+      const delim = semiCount > commaCount ? ';' : ',';
+
+      const rows = lines.map(l => __parseCSVLine(l, delim).map(x => String(x ?? "").trim()));
+
+      // Detect header columns if present
+      let startIdx = 0;
+      let idxOrder = 0;
+      let idxStatus = 5; // F default
+      const header = rows[0] || [];
+      const hNorm = header.map(x => __normHeb(x));
+      const maybeHeader = hNorm.some(x => /מספר/.test(x) || /order/i.test(x) || /סטטוס/.test(x));
+      if (maybeHeader){
+        startIdx = 1;
+        for (let j=0;j<hNorm.length;j++){
+          if (idxOrder === 0 && (/מספר/.test(hNorm[j]) || /order/i.test(hNorm[j]))) idxOrder = j;
+          if (/סטטוס/.test(hNorm[j]) || /status/i.test(hNorm[j])) idxStatus = j;
+        }
+      }
+
+      for (let i=startIdx;i<rows.length;i++){
+        const r = rows[i];
+        const orderVal = r[idxOrder] ?? r[0] ?? "";
+        const statusVal = r[idxStatus] ?? r[5] ?? r[4] ?? "";
+        const key = __orderKey(orderVal);
+        if (!key) continue;
+        statusById.set(key, __normHeb(statusVal));
+      }
+    }
+
+    if (!statusById.size){
+      msg("לא נמצאו מספרי הזמנה בקובץ (עמודה A).");
+      return;
+    }
+
+    // Update orders
+    let updatedDone = 0;
+    let updatedDesk = 0;
+    let updatedDelivered = 0;
+    let matched = 0;
+    let changedOrders = 0;
+
+    for (const o of orders){
+      const key = __orderKey(o?.orderId);
+      if (!key) continue;
+      if (!statusById.has(key)) continue;
+      matched++;
+
+      const stNorm = __normHeb(statusById.get(key));
+
+      let changedThis = false;
+
+      // Existing rules
+      if (stNorm === "בעבודה במחסן" || stNorm === "בארגז ורוד"){
+        if (!o.done){ updatedDone++; changedThis = true; }
+        o.done = true;
+      }
+
+      if (stNorm === "בדלפק"){
+        if (!o.deskClosed){ updatedDesk++; changedThis = true; }
+        o.deskClosed = true;
+        if (o.closedReason !== "delivered") o.closedReason = "desk";
+      }
+
+      // NEW RULE: Delivered => both completed and closed
+      if (stNorm.includes("נמסרה")){
+        if (!o.done){ updatedDelivered++; changedThis = true; }
+        if (!o.deskClosed){ updatedDesk++; changedThis = true; }
+        o.done = true;
+        o.deskClosed = true;
+        o.closedReason = "delivered";
+      }
+
+      if (changedThis) changedOrders++;
+    }
+
+    await saveOrdersToStorage(orders, { lastOrderflowImportAt: new Date().toISOString(), matched, changedOrders, updatedDone, updatedDesk, updatedDelivered });
+    render();
+
+    
+    __lastImportSig = sig;
+      __lastImportChanged = changedOrders;
+      __lastImportedAt = new Date().toISOString();
+msg(`עודכן מהקובץ: התאמות=${matched}, רשומות ששונו=${changedOrders}, נמסרה=${updatedDelivered}, נסגר בדלפק=${updatedDesk}`);
+  }
+
+  if (loadOrderflowCsvBtn && orderflowCsvInput){
+    loadOrderflowCsvBtn.addEventListener("click", () => {
+      // Reset so picking the same file twice still triggers change
+      orderflowCsvInput.value = "";
+      orderflowCsvInput.click();
+    });
+
+    orderflowCsvInput.addEventListener("change", async () => {
+      const f = orderflowCsvInput.files && orderflowCsvInput.files[0];
+      if (!f) return;
+      try{
+        await importOrderflowFile(f);
+      }catch(e){
+        console.error(e);
+        msg("שגיאה בטעינת קובץ. בדוק שהמבנה תואם: A=מספר הזמנה/גלופה, F=סטטוס.");
+      }
+    });
+  }
+// Auto-save JSON toggle (saves to bound JSON file if available)
+  const autoSaveJsonChk = document.getElementById("autoSaveJsonChk");
+  if (autoSaveJsonChk){
+    autoSaveJsonChk.checked = __autoSaveJsonEnabled;
+    autoSaveJsonChk.addEventListener("change", async ()=>{
+      __autoSaveJsonEnabled = autoSaveJsonChk.checked;
+      msg(__autoSaveJsonEnabled ? "שמירה אוטומטית ל-JSON הופעלה." : "שמירה אוטומטית ל-JSON כובתה.");
+      if (autoSaveJsonChk.checked){
+        // attempt a silent save if a handle is already bound
+        try{ await saveOrdersJsonToDisk(true); }catch(e){}
+      }
+    });
+  }
+
+
+  if (monthPicker) monthPicker.addEventListener('change', () => {
+    if (monthPicker.value) selectedMonth = monthPicker.value;
+    // keep week anchor inside selected month when in week mode
+    if (viewMode === 'week'){
+      const [yy,mm] = selectedMonth.split('-').map(Number);
+      weekAnchorISO = toISO(new Date(yy, mm-1, 1));
+    }
+    render();
+  });
+  if (prevMonthBtn) prevMonthBtn.addEventListener('click', () => shiftPeriod(-1));
+  if (nextMonthBtn) nextMonthBtn.addEventListener('click', () => shiftPeriod(1));
+  if (toggleViewBtn) toggleViewBtn.addEventListener('click', toggleView);
+  updateNavLabels();
+
+  document.getElementById("clearBtn").addEventListener("click", async () => {
+    orders = [];
+    updateDownloadLink();
+    try{ await saveOrdersJsonToDisk(true); }catch(e){}
+    msg("נמחקו נתונים שמורים.");
+    render();
+  });
+
+  // Drag & Drop state
+  let draggedOrderId = null;
+
+  async function moveOrderToDate(orderId, newISO){
+    const id = String(orderId || "");
+    if (!id || !newISO) return;
+    const o = orders.find(x => String(x.orderId) === id);
+    if (!o) return;
+    o.supplyISO = String(newISO);
+    await saveOrdersToStorage(orders, { lastMovedAt: new Date().toISOString() });
+    render();
+  }
+
+  updateDownloadLink();
+  render();
+
+  // Try loading from previously bound JSON file (disk) on startup
+  setTimeout(()=>{ try{ tryLoadOrdersFromDisk(); }catch(e){} }, 0);
+  // Auto-load from Google Sheets is triggered only AFTER JSON is selected (see startup flow).
+function cutoffISO() {
+    const t = new Date();
+    const firstThisMonth = new Date(t.getFullYear(), t.getMonth(), 1);
+    const cut = new Date(firstThisMonth.getFullYear(), firstThisMonth.getMonth() - 5, 1);
+    return toISO(cut);
+  }
+
+  function shiftMonth(delta){
+    const [y,m] = selectedMonth.split("-").map(Number);
+    const d = new Date(y, m-1 + delta, 1);
+    selectedMonth = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;
+    if (monthPicker) monthPicker.value = selectedMonth;
+  }
+
+  function weekStartFromISO(iso){
+    const d = new Date(iso + "T00:00:00");
+    const dow = d.getDay(); // 0 Sun
+    d.setDate(d.getDate() - dow); // go back to Sunday
+    return toISO(d);
+  }
+
+  function shiftWeek(deltaWeeks){
+    const d = new Date(weekAnchorISO + "T00:00:00");
+    d.setDate(d.getDate() + deltaWeeks*7);
+    weekAnchorISO = toISO(d);
+    // keep selectedMonth in sync for the picker display
+    selectedMonth = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;
+    if (monthPicker) monthPicker.value = selectedMonth;
+  }
+
+  function shiftPeriod(delta){
+    if (viewMode === 'month'){
+      shiftMonth(delta);
+    } else {
+      shiftWeek(delta);
+    }
+    render();
+  }
+  
+  function goToday(){
+    const now = new Date();
+    weekAnchorISO = toISO(now);
+    selectedMonth = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
+    if (monthPicker) monthPicker.value = selectedMonth;
+    render();
+    try{
+      const iso = toISO(now);
+      const el = document.querySelector(`[data-iso="${iso}"]`);
+      if (el && el.scrollIntoView) el.scrollIntoView({block:"center", inline:"center"});
+    }catch(e){}
+  }
+
+
+  function toggleView(){
+    viewMode = (viewMode === 'month') ? 'week' : 'month';
+    if (viewMode === 'week'){
+      // anchor week to today (or keep current if already set)
+      weekAnchorISO = weekAnchorISO || toISO(new Date());
+      // ensure selectedMonth matches anchor
+      const d = new Date(weekAnchorISO + "T00:00:00");
+      selectedMonth = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;
+      if (monthPicker) monthPicker.value = selectedMonth;
+      if (toggleViewBtn) toggleViewBtn.textContent = "תצוגה חודשית";
+    } else {
+      if (toggleViewBtn) toggleViewBtn.textContent = "תצוגה שבועית";
+    }
+    updateNavLabels();
+    render();
+  }
+
+  function updateNavLabels(){
+    if (!prevMonthBtn || !nextMonthBtn) return;
+    if (viewMode === 'month'){
+      prevMonthBtn.textContent = "חודש קודם";
+      nextMonthBtn.textContent = "חודש הבא";
+    } else {
+      prevMonthBtn.textContent = "שבוע קודם";
+      nextMonthBtn.textContent = "שבוע הבא";
+    }
+  }
+
+  
+  
+
+  function normOrderId(x){
+    return String(x ?? "")
+      .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g,"")
+      .replace(/\u00A0/g," ")
+      .trim()
+      .replace(/[^0-9]/g,""); // compare by digits only
+  }
+
+  // Minimal CSV parser (handles quotes + commas + CRLF)
+  function parseCSV(text){
+    const rows = [];
+    let row = [];
+    let cur = "";
+    let i = 0;
+    let inQ = false;
+
+    while (i < text.length){
+      const ch = text[i];
+
+      if (inQ){
+        if (ch === '"'){
+          if (text[i+1] === '"'){ cur += '"'; i += 2; continue; } // escaped quote
+          inQ = false; i++; continue;
+        }
+        cur += ch; i++; continue;
+      }
+
+      if (ch === '"'){ inQ = true; i++; continue; }
+
+      if (ch === ','){
+        row.push(cur);
+        cur = "";
+        i++;
+        continue;
+      }
+
+      if (ch === '\r'){
+        i++;
+        continue;
+      }
+
+      if (ch === '\n'){
+        row.push(cur);
+        rows.push(row);
+        row = [];
+        cur = "";
+        i++;
+        continue;
+      }
+
+      cur += ch;
+      i++;
+    }
+    // last cell
+    row.push(cur);
+    rows.push(row);
+    return rows;
+  }
+
+  
+  function onOrderflowCsvFile(e){
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+
+    const name = (f.name || "").toLowerCase();
+    const isXlsx = name.endsWith(".xlsx") || name.endsWith(".xls");
+
+    const applyStatuses = async (rows)=>{
+      // Column rules per your request:
+      // A (index 0) = plate/order number to match against JSON (orders[].orderId)
+      // F (index 5) = status
+      const COL_A = 0;
+      const COL_F = 5;
+
+      // drop empty rows
+      rows = (rows || []).filter(r=>r && r.length && r.some(x=>String(x||"").trim().length));
+      if (!rows.length){ msg("קובץ ריק/לא תקין."); return; }
+
+      // Skip header if first cell doesn't contain digits
+      let startRow = 0;
+      const firstA = rows[0] && rows[0][COL_A] != null ? String(rows[0][COL_A]).trim() : "";
+      if (!normOrderId(firstA)) startRow = 1;
+
+      const statusByOrder = new Map();
+      let parsedRows = 0;
+
+      for (let i=startRow; i<rows.length; i++){
+        const r = rows[i] || [];
+        const oid = normOrderId(r[COL_A]);
+        if (!oid) continue;
+        const st = String(r[COL_F] ?? "")
+          .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g,"")
+          .replace(/\u00A0/g," ")
+          .replace(/\s+/g," ")
+          .trim();
+        if (!st) continue;
+        statusByOrder.set(oid, st);
+        parsedRows++;
+      }
+
+      if (!statusByOrder.size){
+        msg("לא נמצאו מספרי הזמנה בעמודה A בקובץ.");
+        return;
+      }
+
+      let matched = 0;
+      let changedRecords = 0;
+      let doneSet = 0;
+      let deskSet = 0;
+
+      for (const o of orders){
+        const oid = normOrderId(o.orderId);
+        if (!oid) continue;
+        const st = statusByOrder.get(oid);
+        if (!st) continue;
+
+        matched++;
+
+        const stN = String(st)
+          .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g,"")
+          .replace(/\u00A0/g," ")
+          .toLowerCase()
+          .replace(/\s+/g," ")
+          .trim();
+
+        let changedThis = false;
+
+        // NEW REQUIRED RULE:
+        // If status includes "נמסרה" => mark as completed (checkbox) AND closed (badge/closed styling)
+        if (stN.includes("נמסרה")){
+          if (!o.done){ o.done = true; doneSet++; changedThis = true; }
+          if (!o.deskClosed){ o.deskClosed = true; deskSet++; changedThis = true; }
+        }
+
+        // Keep existing rule too:
+        // "בדלפק" => closed
+        if (stN.includes("בדלפק")){
+          if (!o.deskClosed){ o.deskClosed = true; deskSet++; changedThis = true; }
+        }
+
+        // Keep existing rule:
+        // "בעבודה במחסן" OR "בארגז ורוד" => done
+        if (stN === "בעבודה במחסן" || stN === "בארגז ורוד"){
+          if (!o.done){ o.done = true; doneSet++; changedThis = true; }
+        }
+
+        if (changedThis) changedRecords++;
+      }
+
+      await saveOrdersToStorage(orders, { lastOrderflowImportName: f.name, lastOrderflowImportAt: new Date().toISOString() });
+      render();
+
+      msg(`עודכן מהקובץ: ${f.name}. שורות שנקראו=${parsedRows}, התאמות=${matched}, רשומות ששונו=${changedRecords}, סומנו הושלמה=${doneSet}, סומנו נסגרה/נסגר=${deskSet}.`);
+    };
+
+    const reader = new FileReader();
+
+    reader.onload = async (evt)=>{
+      try{
+        if (isXlsx){
+          const data = new Uint8Array(evt.target.result);
+          const wb = XLSX.read(data, { type: "array" });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: true });
+          await applyStatuses(aoa);
+        } else {
+          const text = String(evt.target.result || "");
+          const rows = parseCSV(text);
+          await applyStatuses(rows);
+        }
+      }catch(err){
+        console.error(err);
+        msg("שגיאה בטעינת קובץ: " + (err && err.message ? err.message : err));
+      }
+    };
+
+    if (isXlsx){
+      reader.readAsArrayBuffer(f);
+    } else {
+      // CSV: try utf-8; if it fails visually it's still OK for matching digits, but status might break.
+      // Most Orderflow exports are utf-8; if yours isn't, use the XLSX instead (preferred).
+      reader.readAsText(f, "utf-8");
+    }
+
+    e.target.value = "";
+  }
+
+
+
+
+
+
+// ===== Load from Google Sheets (offline, no server) =====
+// This uses Google Visualization JSONP (script tag) to bypass CORS from file:/// ===== Load from Google Sheets (offline, no server) =====
+// IMPORTANT: Loading from file:// to https:// is often blocked unless we use JSONP.
+// JSONP works reliably only when you query via the *real spreadsheet ID* (the one in /d/<ID>/edit).
+// If you only have a /d/e/2PACX... "Publish to web" link, it may fail in some browsers.
+
+// Hardcoded Google Sheets source (offline JSONP)
+const GS_SHEET_NAME = "מעקב הזמנות";
+const GS_SHEET_ID   = "1ZAa_DxzxhIdnm60_D_lYZU3DaMAw-XT9H3WRCZFLe1M";
+const GS_GID        = "472940471";
+function getGvizBaseUrl(){
+  // Prefer the real spreadsheet ID (most reliable)
+  if (GS_SHEET_ID && GS_SHEET_ID.trim().length > 10){
+    return `https://docs.google.com/spreadsheets/d/${encodeURIComponent(GS_SHEET_ID.trim())}/gviz/tq`;
+  }
+  // Fallback: try converting the published pubhtml URL (may fail depending on browser/publish settings)
+  return PUBLISHED_PUBHTML.replace(/\/pubhtml\/?$/, "/gviz/tq");
+}
+;
+
+function loadFromWeb(){
+  try{
+    showGsStatus(true,"טוען נתונים מגוגל שיטס…","ממתין לתשובה…"); msg("טוען מגוגל שיטס…");
+    const cbName = "__gsheets_cb_" + Date.now();
+    const scriptId = "gsheets_loader_script";
+    const old = document.getElementById(scriptId);
+    if (old) old.remove();
+
+    // Fail-safe: if callback never fires (e.g., returned HTML/login page), show a clear message.
+    let done = false;
+    const timeout = setTimeout(()=>{
+      if (done) return;
+      done = true;
+      try{ delete window[cbName]; }catch(e){}
+      showGsStatus(false,"טעינה מגוגל שיטס נכשלה","לא התקבלה תשובת נתונים (Timeout). בדוק הרשאות: Anyone with the link / Publish to web.");
+    }, 12000);
+
+    window[cbName] = function(resp){
+      try{
+        if (done) return;
+        done = true;
+        clearTimeout(timeout);
+
+        delete window[cbName];
+        const s = document.getElementById(scriptId);
+        if (s) s.remove();
+
+        // Google GViz may return status:error with details
+        if (!resp){
+          msg("שגיאה: תשובה ריקה מגוגל שיטס.");
+          return;
+        }
+        if (resp.status && String(resp.status).toLowerCase() === "error"){
+          const err = (resp.errors && resp.errors[0]) ? resp.errors[0] : null;
+          const details = err ? (err.detailed_message || err.message || err.reason || "") : "";
+          showGsStatus(false,"טעינה מגוגל שיטס נכשלה",(details || "status=error"));
+          return;
+        }
+        if (!resp.table){
+          msg("שגיאה: תשובה לא תקינה מגוגל שיטס (אין table).");
+          return;
+        }
+
+        // Build AOA with headers from gviz cols
+        const header = (resp.table.cols || []).map(c => String((c && c.label) || "").trim());
+        const rows = (resp.table.rows || []).map(r => (r.c || []).map(cell => cell ? cell.v : ""));
+
+        // Normalize GViz date strings like Date(YYYY,MM,DD,...) to YYYY-MM-DD
+        const norm = (v)=>{
+          if (v == null) return "";
+          if (typeof v === "string"){
+            const s = v.trim();
+            const m = s.match(/^Date\((\d{4}),\s*(\d{1,2}),\s*(\d{1,2})(?:,\s*(\d{1,2}),\s*(\d{1,2}),\s*(\d{1,2}))?\)$/);
+            if (m){
+              const y = Number(m[1]);
+              const mo = Number(m[2]) + 1; // GViz month is 0-based
+              const d = Number(m[3]);
+              const pad = (n)=> String(n).padStart(2,"0");
+              return `${y}-${pad(mo)}-${pad(d)}`;
+            }
+          }
+          return v;
+        };
+        const rows2 = rows.map(r => r.map(norm));
+
+        const aoa = [header].concat(rows2);
+        importFromAOA(aoa, "Google Sheets");
+      }catch(err){
+        console.error(err);
+        msg("שגיאה בקריאת הנתונים מהאתר: " + (err && err.message ? err.message : err));
+      }
+    };
+
+    const base = getGvizBaseUrl();
+    const tabParam = (GS_GID && GS_GID.trim().length)
+      ? `gid=${encodeURIComponent(GS_GID.trim())}`
+      : `sheet=${encodeURIComponent(GS_SHEET_NAME)}`;
+
+    const tq = encodeURIComponent("select *");
+
+    // Use explicit headers param + simple cache-buster.
+    const src = `${base}?tqx=out:json;responseHandler:${cbName}&${tabParam}&range=A2:Z&headers=1&tq=${tq}&_=${Date.now()}`;
+
+    const s = document.createElement("script");
+    s.id = scriptId;
+    s.src = src;
+    s.onerror = ()=>{
+      if (done) return;
+      done = true;
+      clearTimeout(timeout);
+      try{ delete window[cbName]; }catch(e){}
+      showGsStatus(false,"טעינה מגוגל שיטס נכשלה","הטעינה נחסמה/נכשלה. אם הקובץ נפתח כ-file:// ייתכן שהדפדפן/ארגון חוסם טעינת סקריפטים חיצוניים.");
+    };
+    document.head.appendChild(s);
+  }catch(err){
+    console.error(err);
+    msg("שגיאה בטעינה מהאתר.");
+  }
+}
+
+async function importFromAOA(aoa, sourceName){
+  if (!Array.isArray(aoa) || !aoa.length) { msg("אין נתונים לייבוא."); return; }
+
+  // Web (GViz) gives headers in row 0
+  const headerRow = 0;
+
+  // Force YOUR sheet layout: B=orderId, F=supply date, I=status
+  const fixedOrderCol = 1; // B
+  const fixedDateCol  = 5; // F
+  const fixedStatusCol= 8; // I
+  const fixedBinaCol  = 2; // C
+  const fixedDiffCol  = 4; // E
+  const fixedWorkCol  = 9; // J
+
+  const byId = new Map(orders.map(o => [String(o.orderId), o]));
+  const seenInFile = new Set();
+
+  let added = 0, updated = 0, skippedDupInFile = 0, skippedBad = 0;
+
+  const rejectedSamples = [];
+
+  const badSamples = [];
+
+  for (let i = headerRow + 1; i < aoa.length; i++) {
+    const r = aoa[i];
+    if (!r || !r.length) continue;
+
+    let orderId = String(r[fixedOrderCol] ?? "")
+      .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g,"")
+      .replace(/\u00A0/g," ")
+      .trim();
+    if (orderId.startsWith("'")) orderId = orderId.slice(1);
+    // If the sheet uses a leading apostrophe to force text, remove it
+    if (orderId.startsWith("'")) orderId = orderId.slice(1);
+    // Preserve leading * if present (web orders)
+    
+    if (!orderId) continue;
+
+    if (seenInFile.has(orderId)) { skippedDupInFile++; continue; }
+    seenInFile.add(orderId);
+
+    const supplyISO = parseToISO(r[fixedDateCol]);
+    if (!supplyISO) { skippedBad++; if (badSamples.length < 10) badSamples.push(`${orderId} (תאריך אספקה לא תקין: ${String(r[fixedDateCol] ?? '')})`); continue; }
+
+    // Optional fields (keep if exist, else empty)
+    const notes = (typeof buildIdx === "function" && aoa[0]) ? "" : "";
+    const workDays = NaN;
+    const entryISO = toISO(new Date());
+    const entryPhysISO = "";
+    const status = String(r[fixedStatusCol] ?? "").trim();
+
+    // Extra hover fields from columns C/E/J
+    const binaEntry = String(r[fixedBinaCol] ?? "").trim();
+    const entryDiff = String(r[fixedDiffCol] ?? "").trim();
+    const workDaysExtra = String(r[fixedWorkCol] ?? "").trim();
+
+
+    const existing = byId.get(orderId);
+    if (existing){
+      existing.supplyISO = supplyISO;
+      existing.status = status;
+      existing.binaEntry = binaEntry;
+      existing.entryDiff = entryDiff;
+      existing.workDaysExtra = workDaysExtra;
+      updated++;
+    } else {
+      const obj = { orderId, supplyISO, notes, workDays, entryISO, entryPhysISO, status, binaEntry, entryDiff, workDaysExtra };
+      orders.push(obj);
+      byId.set(orderId, obj);
+      added++;
+    }
+  }
+
+  const cut = cutoffISO();
+  orders = orders.filter(o => o.supplyISO && o.supplyISO >= cut);
+
+  // Ensure no orders remain on Fri/Sat after any load/import
+  for (const o of orders){
+    if (o && typeof o.supplyISO === "string") o.supplyISO = __shiftWeekendToThursdayISO(o.supplyISO);
+  }
+
+  await saveOrdersToStorage(orders, {
+    lastImportedFrom: sourceName || "web",
+    lastImportedAt: new Date().toISOString(),
+    cutoff: cut
+  });
+
+  // Update helper JSON after pull (download)
+  try{ triggerJsonDownload("orders_cache.json"); }catch(e){}
+
+  const webList = orders.filter(o=>String(o.orderId||"").trim().toLowerCase().startsWith("w")).map(o=>String(o.orderId)).slice(0,10);
+  const webCount = orders.filter(o=>String(o.orderId||"").trim().toLowerCase().startsWith("w")).length;
+  showGsStatus(true,"טעינה מגוגל שיטס הושלמה",`עודכנו ${updated} | נוספו ${added}
+הזמנות עם W: ${webCount}` + (webList.length? (`
+דוגמאות: ${webList.join(", ")}`): ""));
+  render();
+}
+
+
+  // ---- Delete with Undo (UX) ----
+  let __lastDeleted = null;
+  let __undoTimer = null;
+
+  function showUndoToast(text){
+    const toast = document.getElementById("undoToast");
+    const t = document.getElementById("undoText");
+    if (!toast || !t) return;
+    t.textContent = text || "ההזמנה נמחקה";
+    toast.style.display = "flex";
+
+    if (__undoTimer) clearTimeout(__undoTimer);
+    __undoTimer = setTimeout(()=>{
+      toast.style.display = "none";
+      __lastDeleted = null;
+    }, 10000); // 10s undo window
+  }
+
+  function hideUndoToast(){
+    const toast = document.getElementById("undoToast");
+    if (toast) toast.style.display = "none";
+    if (__undoTimer) clearTimeout(__undoTimer);
+    __undoTimer = null;
+  }
+
+  async function deleteOrderWithUndo(orderId){
+    const id = String(orderId || "");
+    if (!id) return;
+
+    const idx = orders.findIndex(o => String(o.orderId) === id);
+    if (idx === -1) return;
+
+    __lastDeleted = { item: orders[idx], index: idx };
+
+    orders.splice(idx, 1);
+    try{ await saveOrdersToStorage(orders); }catch(e){}
+    try{ updateDownloadLink(); }catch(e){}
+    try{ render(); }catch(e){}
+
+    showUndoToast(`נמחקה הזמנה ${id}`);
+  }
+
+  async function undoDelete(){
+    if (!__lastDeleted) return;
+    const { item, index } = __lastDeleted;
+    // Reinsert at original index (best effort)
+    const pos = Math.min(Math.max(0, index), orders.length);
+    orders.splice(pos, 0, item);
+
+    __lastDeleted = null;
+    hideUndoToast();
+
+    try{ await saveOrdersToStorage(orders); }catch(e){}
+    try{ updateDownloadLink(); }catch(e){}
+    try{ render(); }catch(e){}
+  }
+
+
+  // ---- Startup: always bind/load JSON first (portable across PCs; no browser storage) ----
+  async function __startupBindAndLoadJson(){
+    const ov = document.getElementById("startupOverlay");
+    const hint = document.getElementById("startupHint");
+    const retryBtn = document.getElementById("startupRetryBtn");
+    if (!ov || !retryBtn) return true;
+
+    const show = (t="")=>{ ov.classList.add("show"); ov.setAttribute("aria-hidden","false"); if (hint) hint.textContent = t; };
+    const hide = ()=>{ ov.classList.remove("show"); ov.setAttribute("aria-hidden","true"); if (hint) hint.textContent = ""; };
+
+    const pickWithFS = async ()=>{
+      const [h] = await window.showOpenFilePicker({
+        multiple:false,
+        excludeAcceptAllOption:false,
+        types:[{ description:"Orders JSON", accept:{ "application/json":[".json"] } }]
+      });
+      if (!h) return false;
+      __jsonFileHandle = h; // bind for future auto-save
+      const loaded = await tryLoadOrdersFromDisk();
+      if (!loaded){
+        // If file is empty/new: write current state once so we "own" the file.
+        try{ await saveOrdersJsonToDisk(true); }catch(e){}
+      }
+      hide();
+      msg("קובץ JSON נקבע ונטען. מעכשיו כל שינוי נשמר אליו אוטומטית.");
+      return true;
+    };
+
+    
+    const tryPick = async ()=>{
+      try{
+        if (!window.showOpenFilePicker){
+          msg("דפדפן זה לא תומך בבחירת קובץ עם הרשאת כתיבה. פתח ב-Chrome/Edge כדי לעבוד עם JSON שנשמר אוטומטית.");
+          return false;
+        }
+        return await pickWithFS();
+      }catch(e){
+        // user cancelled or picker failed
+        return false;
+      }
+    };
+
+    // Startup flow: require an explicit user click to open a picker (browsers block non-gesture pickers).
+    // We keep the UI blocked until a JSON is selected and loaded.
+    show("בחר קובץ JSON לטעינת נתונים (ובאותו קובץ נשמור אוטומטית).");
+
+    return await new Promise((resolve)=>{
+      const doPick = async ()=>{
+        show("נפתח בוחר קבצים…");
+        const ok = await tryPick();
+        if (ok){ resolve(true); return; }
+        show("לא נבחר קובץ. לחץ שוב כדי לבחור קובץ JSON.");
+      };
+      // Button acts as the explicit user gesture trigger.
+      retryBtn.textContent = "בחר קובץ JSON";
+      retryBtn.onclick = doPick;
+    });
+  }
+
+  // Wire undo button — script is at end of body so DOM is already ready; call directly.
+  (async ()=>{
+    const __ok = await __startupBindAndLoadJson();
+    if (__ok){ try{ if (typeof loadFromWeb === "function") loadFromWeb(); }catch(e){ console.error(e); } }
+    const btn = document.getElementById("undoBtn");
+    if (btn) btn.addEventListener("click", undoDelete);
+  })();
+
+  // ---- Trash zone wiring ----
+  function showTrashZone(show){
+    const z = document.getElementById("trashZone");
+    if (!z) return;
+    z.style.display = show ? "flex" : "none";
+    z.classList.remove("dragOver");
+  }
+
+  // Trash zone wiring — DOM already ready at this point
+  (()=>{
+    const z = document.getElementById("trashZone");
+    if (!z) return;
+
+    z.addEventListener("dragover", (e)=>{
+      e.preventDefault();
+      z.classList.add("dragOver");
+    });
+    z.addEventListener("dragleave", ()=> z.classList.remove("dragOver"));
+
+    z.addEventListener("drop", (e)=>{
+      e.preventDefault();
+      z.classList.remove("dragOver");
+      __dragDropSucceeded = true;
+      try{ showTrashZone(false); }catch(e){} // treat as handled
+      showTrashZone(false);
+
+      const id = __dragOrderId;
+      __dragOrderId = null;
+      __dragDropSucceeded = false;
+
+      if (!id) return;
+      const ok = confirm("האם אתה רוצה למחוק את ההזמנה?");
+      if (!ok) return;
+      deleteOrderWithUndo(id);
+    });
+  })();
+
+  function render(){
+    const cal = document.getElementById("calendar");
+    cal.innerHTML = "";
+    if (viewMode === 'week'){
+      renderWeek();
+    } else {
+      renderMonth();
+    }
+  }
+
+  function renderMonth(){
+    const cal = document.getElementById("calendar");
+    cal.innerHTML = "";
+
+    const [ySel, mSel] = selectedMonth.split('-').map(Number);
+    const y = ySel;
+    const m = mSel - 1;
+
+    const monthName = ["ינואר","פברואר","מרץ","אפריל","מאי","יוני","יולי","אוגוסט","ספטמבר","אוקטובר","נובמבר","דצמבר"][m];
+    const cap = Math.max(1, Number(capInput.value) || 8);
+
+    const first = new Date(y, m, 1);
+    const daysInMonth = new Date(y, m+1, 0).getDate();
+
+    const inMonthCount = orders.filter(o => o.supplyISO && o.supplyISO.startsWith(`${y}-${String(m+1).padStart(2,"0")}`)).length;
+    monthTitle.textContent = `לוח הזמנות — ${monthName} ${y}`;
+
+    // Monthly load bar
+    const monthWork = orders
+      .filter(o=>o.supplyISO && o.supplyISO.startsWith(`${y}-${String(m+1).padStart(2,"0")}`))
+      .reduce((a,o)=>a+(Number(o.workDays)||0),0);
+    const monthCap = Math.max(1, daysInMonth * cap);
+    const fill = Math.min(100, Math.round((monthWork/monthCap)*100));
+    const ml = document.getElementById("monthLoadFill");
+    if (ml) ml.style.width = fill + "%";
+
+    const doneCount = orders.filter(o=>o.supplyISO&&o.supplyISO.startsWith(`${y}-${String(m+1).padStart(2,"0")}`)&&o.done).length;
+    monthSub.textContent = `${inMonthCount} הזמנות | ${doneCount} הושלמו | ${orders.length} סה״כ | קיבולת: ${cap}/יום`;
+
+    // daily load
+    const dailyLoad = new Map();
+    for (const o of orders) {
+      if (!o.supplyISO || !o.supplyISO.startsWith(`${y}-${String(m+1).padStart(2,"0")}`)) continue;
+      const w = Number.isFinite(Number(o.workDays)) ? Number(o.workDays) : 0;
+      dailyLoad.set(o.supplyISO, (dailyLoad.get(o.supplyISO) || 0) + w);
+    }
+
+    // headers (Sun-Thu only)
+    ["ראשון","שני","שלישי","רביעי","חמישי"].forEach(d=>{
+      const el=document.createElement("div");
+      el.className="dow";
+      el.textContent=d;
+      cal.appendChild(el);
+    });
+
+    // Workweek-only grid (Sun-Thu). We do not render Fri/Sat cells.
+    const startDisp = new Date(first);
+    while (startDisp.getDay() === 5 || startDisp.getDay() === 6) {
+      startDisp.setDate(startDisp.getDate() + 1);
+    }
+    for (let i=0;i<startDisp.getDay();i++){
+      const empty = document.createElement("div");
+      empty.className = "day empty";
+      cal.appendChild(empty);
+    }
+
+    for (let day=1; day<=daysInMonth; day++){
+      const d = new Date(y,m,day);
+      const dow = d.getDay(); // 0 Sun ... 6 Sat
+      if (dow === 5 || dow === 6) continue; // hide Fri/Sat
+      const iso = toISO(d);
+      const cell = buildDayCell(iso, day, dailyLoad.get(iso)||0, cap);
+      cal.appendChild(cell);
+    }
+    updateChipCounts();
+  }
+
+  function renderWeek(){
+    const cal = document.getElementById("calendar");
+    cal.innerHTML = "";
+
+    const cap = Math.max(1, Number(capInput.value) || 8);
+
+    const startISO = weekStartFromISO(weekAnchorISO);
+    const start = new Date(startISO + "T00:00:00");
+    const end = new Date(start); end.setDate(end.getDate()+4);
+
+    const title = `${startISO} עד ${toISO(end)}`;
+    monthTitle.textContent = `לוח הזמנות — שבוע`;
+    monthSub.textContent = `${title} | סה״כ שמורות: ${orders.length} | קיבולת יומית: ${cap}`;
+
+    // Weekly load bar = work in this 5-day (Sun-Thu) window vs cap*5
+    const dailyLoad = new Map();
+    for (let i=0;i<5;i++){
+      const d = new Date(start); d.setDate(start.getDate()+i);
+      const iso = toISO(d);
+      dailyLoad.set(iso, 0);
+    }
+    for (const o of orders){
+      if (!o.supplyISO || !dailyLoad.has(o.supplyISO)) continue;
+      const w = Number.isFinite(Number(o.workDays)) ? Number(o.workDays) : 0;
+      dailyLoad.set(o.supplyISO, (dailyLoad.get(o.supplyISO)||0)+w);
+    }
+    const weekWork = Array.from(dailyLoad.values()).reduce((a,b)=>a+b,0);
+    const weekCap = Math.max(1, cap*5);
+    const fill = Math.min(100, Math.round((weekWork/weekCap)*100));
+    const ml = document.getElementById("monthLoadFill");
+    if (ml) ml.style.width = fill + "%";
+
+    // headers (Sun-Thu only)
+    ["ראשון","שני","שלישי","רביעי","חמישי"].forEach(d=>{
+      const el=document.createElement("div");
+      el.className="dow";
+      el.textContent=d;
+      cal.appendChild(el);
+    });
+
+    for (let i=0;i<5;i++){
+      const d = new Date(start); d.setDate(start.getDate()+i);
+      const iso = toISO(d);
+      const cell = buildDayCell(iso, d.getDate(), dailyLoad.get(iso)||0, cap);
+      cal.appendChild(cell);
+    }
+    updateChipCounts();
+  }
+
+  function buildDayCell(iso, dayNumber, load, cap){
+    const cell = document.createElement("div");
+    cell.className="day";
+    cell.dataset.date = iso;
+    cell.dataset.iso = iso;
+
+    // Highlight today
+    if (iso === toISO(new Date())){
+      cell.classList.add("isToday");
+      const badge = document.createElement("div");
+      badge.className = "todayBadge";
+      badge.textContent = "היום";
+      cell.appendChild(badge);
+    }
+
+    // Drop handlers
+    cell.addEventListener("dragover", (ev) => {
+      ev.preventDefault();
+      cell.classList.add("dropTarget");
+    });
+    cell.addEventListener("dragleave", () => cell.classList.remove("dropTarget"));
+    cell.addEventListener("drop", (ev) => {
+      ev.preventDefault();
+      cell.classList.remove("dropTarget");
+      const id = ev.dataTransfer.getData("text/orderId") || draggedOrderId;
+      if (!id) return;
+      moveOrderToDate(id, iso);
+    });
+
+    const pillOver = load > cap;
+
+    const header = document.createElement("div");
+    header.className="dayHeader";
+    header.innerHTML = `
+      <div>
+        <div class="dayNum">${dayNumber}</div>
+        <div class="dayIso">${iso}</div>
+      </div>
+      <div class="loadPill ${pillOver ? "over":""}">
+        <span class="dot"></span>
+        <span>עומס <span class="dayCountNum">0</span>/${cap}</span>
+      </div>
+    `;
+    cell.appendChild(header);
+
+    const listWrap = document.createElement('div');
+    listWrap.className = 'ordersList';
+    cell.appendChild(listWrap);
+
+    const todays = orders.filter(o=>{
+      if (o.supplyISO!==iso) return false;
+
+      // Search: order number text
+      if (searchQuery && !String(o.orderId).includes(searchQuery)) return false;
+
+      // Filters: based on STATUS column (I)
+      const stRaw = String(o.status || "")
+        .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g,"")
+        .replace(/\u00A0/g," ")
+        .trim();
+
+      const st = stRaw.toLowerCase().replace(/\s+/g," ");
+
+      // Multi-select status filters behave as: (casting OR laser OR uv OR web)
+      const statusFilters = ["casting","laser","uv","web"].filter(x=>activeFilters.has(x));
+      if (statusFilters.length){
+        const isCasting = st.includes("יציקה");
+        const isLaser   = st.includes("לייזר");
+        const isUV      = st.includes("uv") || (st.includes("יו") && st.includes("וי")) || st.includes("הדפס");
+        const isWeb     = st.includes("אינטרנט");
+        const matchAny =
+          (statusFilters.includes("casting") && isCasting) ||
+          (statusFilters.includes("laser")   && isLaser)   ||
+          (statusFilters.includes("uv")      && isUV)      ||
+          (statusFilters.includes("web")     && isWeb);
+        if (!matchAny) return false;
+      }
+
+      // Urgent filter stays AND with everything else
+      if (activeFilters.has("urgent") && !(businessDaysUntil(iso) < 5)) return false;
+
+      return true;
+    });
+    // Daily workload = number of orders in this day (after filters/search)
+    const dayCount = todays.length;
+    const pill = header.querySelector(".loadPill");
+    const numEl = header.querySelector(".dayCountNum");
+    if (numEl) numEl.textContent = String(dayCount);
+    if (pill){
+      const isOver = dayCount > cap;
+      pill.classList.toggle("over", isOver);
+    }
+
+
+
+    todays.sort((a,b)=>{
+      const na = Number(String(a.orderId).replace(/[^0-9]/g,""));
+      const nb = Number(String(b.orderId).replace(/[^0-9]/g,""));
+      if (Number.isFinite(na) && Number.isFinite(nb)) return na-nb;
+      return String(a.orderId).localeCompare(String(b.orderId));
+    });
+
+    for (const o of todays){
+      const div=document.createElement("div");
+      div.className="order";
+      div.draggable = true;
+      div.dataset.orderId = o.orderId;
+      if (o.done) div.classList.add('done');
+
+      div.addEventListener("dragstart", (ev) => {
+        draggedOrderId = o.orderId;
+        ev.dataTransfer.setData("text/orderId", o.orderId);
+        ev.dataTransfer.effectAllowed = "move";
+      });
+      div.addEventListener("dragend", () => { draggedOrderId = null; });
+
+      
+      
+      const statusTxt = String(o.status || "")
+        .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g,"")
+        .replace(/\u00A0/g," ")
+        .toLowerCase().replace(/\s+/g," ").trim();
+
+      
+      // Color ONLY by status column (I)
+      if (statusTxt.includes("יציקה")) div.classList.add("casting");
+      if (statusTxt.includes("לייזר")) div.classList.add("laser");
+      // UV: accept "uv" or any Hebrew variants
+      if (statusTxt.includes("uv") || (statusTxt.includes("יו") && statusTxt.includes("וי")) || statusTxt.includes("הדפס")) div.classList.add("uv");
+      // Web: status is exactly/contains "אינטרנט"
+      if (statusTxt.includes("אינטרנט")) div.classList.add("web");
+const urgent = businessDaysUntil(iso) < 5;
+      div.title = cardHoverTitle(o);
+
+      div.innerHTML = `
+        <div class="orderTop">
+
+          <div class="leftStack">
+            <span class="accent"></span>
+            <span class="orderId ${urgent ? "urgent" : ""} ${o.deskClosed ? "deskClosed" : ""} ${o.closedReason === "delivered" ? "delivered" : ""}" title="${escapeHtml(cardHoverTitle(o))}">${escapeHtml(o.orderId)}</span>
+            
+            <span class="badge info statusBadge">${escapeHtml(statusDisplay(o.status || ""))}</span>
+            ${o.deskClosed ? (o.closedReason === "delivered" ? `<span class="badge closed-delivered">נסגרה (נמסרה)</span>` : `<span class="badge closed-desk">נסגר בדלפק</span>`) : ""}
+          </div>
+          <input type="checkbox" class="doneChk" />
+        </div>
+      `;
+
+      const chk = div.querySelector('.doneChk');
+      chk.checked = __toBool(o.done);
+      chk.addEventListener('change', async ()=>{
+        o.done = chk.checked;
+        await saveOrdersToStorage(orders,{});
+        render();
+      });
+
+      
+      const orderIdEl = div.querySelector('.orderId');
+      if (orderIdEl){
+        if (o.imageData || o.imageThumb || o.imageFile) orderIdEl.classList.add('hasImage');
+        orderIdEl.style.cursor = "pointer";
+        orderIdEl.addEventListener('click', (ev)=>{
+          ev.preventDefault();
+          ev.stopPropagation();
+          __attachImageToOrder(o);
+        });
+      }
+
+      listWrap.appendChild(div);
+    }
+
+    return cell;
+  }
+
+
+  // ===== PDF Export (A3) =====
+  async function downloadMonthPDF(){
+    if (typeof html2canvas === "undefined") { msg("חסר html2canvas.min.js ליד ה-HTML."); return; }
+    if (typeof window.jspdf === "undefined" || !window.jspdf.jsPDF) { msg("חסר jspdf.umd.min.js ליד ה-HTML."); return; }
+
+    msg("מייצא PDF…");
+
+    // Hide controls for export
+    const controls = document.getElementById("controls");
+    const prevDisplay = controls.style.display;
+    controls.style.display = "none";
+
+    const exportArea = document.getElementById("exportArea");
+
+    // PDF-mode: make completed orders fully visible and clearly styled for print
+    document.body.classList.add("pdf-export-mode");
+
+    const canvas = await html2canvas(exportArea, {
+      scale: 2.6,
+      backgroundColor: "#ffffff"
+    });
+
+    document.body.classList.remove("pdf-export-mode");
+    controls.style.display = prevDisplay;
+
+    const imgData = canvas.toDataURL("image/png");
+    const { jsPDF } = window.jspdf;
+
+    // A3 landscape
+    const pdf = new jsPDF({ orientation:"landscape", unit:"mm", format:"a3" });
+
+    const pageW = pdf.internal.pageSize.getWidth();
+    const pageH = pdf.internal.pageSize.getHeight();
+
+    const wMm = pxToMm(canvas.width);
+    const hMm = pxToMm(canvas.height);
+
+    const ratio = Math.min(pageW / wMm, pageH / hMm);
+    const renderW = wMm * ratio;
+    const renderH = hMm * ratio;
+
+    const x = (pageW - renderW) / 2;
+    const y = (pageH - renderH) / 2;
+
+    pdf.addImage(imgData, "PNG", x, y, renderW, renderH, undefined, "FAST");
+
+    const filename = `calendar_${viewMode==='week' ? ('week_'+weekStartFromISO(weekAnchorISO)) : selectedMonth}.pdf`;
+    pdf.save(filename);
+
+    msg("ה-PDF ירד למחשב.");
+  }
+  function pxToMm(px){ return px * 25.4 / 96; }
+
+  // ===== Storage + JSON helper =====
+
+  // No browser storage. Everything lives in-memory and is saved ONLY to JSON on disk (or manual download).
+  function inferEntryISO(){
+    // Best effort: use last imported timestamp if exists, else today.
+    try{
+      if (__lastImportedAt) return String(__lastImportedAt).slice(0,10);
+    }catch(e){}
+    return toISO(new Date());
+  }
+
+  function loadOrdersFromStorage(){
+    // Disabled by design (no browser-storage / browser-storage).
+    return [];
+  }
+
+  let __warnedNoJsonHandle = false;
+async function saveOrdersToStorage(list = orders, meta){
+    // No local persistence. Keep download link fresh + optionally auto-save to bound JSON file.
+    try{ updateDownloadLink(); }catch(e){}
+    try{
+      if (__autoSaveJsonEnabled) {
+        if (!__jsonFileHandle && !__warnedNoJsonHandle){
+          __warnedNoJsonHandle = true;
+          msg("שים לב: לא הוגדר קובץ JSON לשמירה. לחץ \"קבע קובץ JSON לשמירה\" או \"בחר תיקיית עבודה\" כדי שהסימונים והתמונות יישמרו לדיסק.");
+        }
+        await saveOrdersJsonToDisk(true);
+      }
+    }catch(e){ console.error("saveOrdersToStorage: שמירה נכשלה", e); }
+  }
+
+  function updateDownloadLink(){
+    // Strip thumbs/empty fields for the download blob too (sync, no image recompress)
+    const clean = (orders || []).map(o=>{
+      if (!o || typeof o !== "object") return o;
+      const c = {};
+      for (const k of Object.keys(o)){
+        if (k === "imageThumb" || k === "imageMime" || k === "imageBytes") continue;
+        const v = o[k];
+        if (v === null || v === undefined || v === "") continue;
+        if (typeof v === "number" && isNaN(v)) continue;
+        c[k] = v;
+      }
+      return c;
+    });
+    const blob = new Blob([JSON.stringify(clean)], {type:"application/json"});
+    const url = URL.createObjectURL(blob);
+    dlBtn.href = url;
+    dlBtn.download = "orders.json";
+  }
+
+function triggerJsonDownload(filename){
+    const blob = new Blob([JSON.stringify(orders, null, 2)], {type:"application/json"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename || "orders_cache.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 2000);
+  }
+
+  // ===== Helpers =====
+  function findHeaderRow(aoa){
+    for (let i=0;i<aoa.length;i++){
+      const row = aoa[i];
+      if (!row || !row.length) continue;
+      const cells = row.map(x=>String(x ?? "").trim());
+      const o = indexOfHeader(cells, COL_ORDER_ALIASES);
+      const d = indexOfHeader(cells, COL_DATE_ALIASES);
+      if (o !== -1 && d !== -1) return i;
+    }
+    return -1;
+  }
+
+  function toISO(d){
+    const y = d.getFullYear();
+    const m = String(d.getMonth()+1).padStart(2,"0");
+    const dd = String(d.getDate()).padStart(2,"0");
+    return `${y}-${m}-${dd}`;
+  }
+
+  function parseToISO(v){
+    if (v === null || v === undefined || v === "") return null;
+
+    if (Object.prototype.toString.call(v) === "[object Date]" && !isNaN(v)) {
+      return toISO(v);
+    }
+
+    if (typeof v === "number" && isFinite(v)) {
+      const p = XLSX.SSF.parse_date_code(v);
+      if (p && p.y && p.m && p.d) {
+        return `${p.y}-${String(p.m).padStart(2,"0")}-${String(p.d).padStart(2,"0")}`;
+      }
+      return null;
+    }
+
+    const s = String(v).trim();
+    if (!s) return null;
+
+    // Google Visualization sometimes returns dates like: Date(2026,0,5)
+    const g = s.match(/^Date\((\d{4}),\s*(\d{1,2}),\s*(\d{1,2})\)$/);
+    if (g){
+      const yy = Number(g[1]);
+      const mm = Number(g[2]) + 1;
+      const dd = Number(g[3]);
+      return `${yy}-${String(mm).padStart(2,"0")}-${String(dd).padStart(2,"0")}`;
+    }
+
+    const d = new Date(s);
+    if (!isNaN(d)) return toISO(d);
+
+    const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+    if (m) {
+      let dd = Number(m[1]), mm = Number(m[2]), yy = Number(m[3]);
+      if (yy < 100) yy += 2000;
+      return `${yy}-${String(mm).padStart(2,"0")}-${String(dd).padStart(2,"0")}`;
+    }
+    return null;
+  }
+
+  function workdaysBetween(startISO, endISO){
+    const s = new Date(startISO + "T00:00:00");
+    const e = new Date(endISO + "T00:00:00");
+    if (isNaN(s) || isNaN(e) || e <= s) return 0;
+    let c = 0;
+    for (let d = new Date(s); d < e; d.setDate(d.getDate()+1)) {
+      if (WORKDAYS.has(d.getDay())) c++;
+    }
+    return c;
+  }
+
+
+  function statusDisplay(raw){
+    const s = String(raw || "")
+      .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g,"")
+      .replace(/\u00A0/g," ")
+      .trim();
+    const n = s.toLowerCase().replace(/\s+/g," ");
+    // Only map the UV label
+    if (n.includes("הדפס") || (n.includes("יו") && n.includes("וי")) || n.includes("uv")) return "UV";
+    return s;
+  }
+
+  function escapeHtml(str){
+    return String(str)
+      .replaceAll("&","&amp;")
+      .replaceAll("<","&lt;")
+      .replaceAll(">","&gt;")
+      .replaceAll('"',"&quot;")
+      .replaceAll("'","&#039;");
+  }
+
+  
+  function showGsStatus(ok, title, body){
+    const m = document.getElementById("gsStatusModal");
+    const t = document.getElementById("gsStatusTitle");
+    const b = document.getElementById("gsStatusBody");
+    if (!m || !t || !b) { msg(title + (body ? (" — " + body) : "")); return; }
+    t.textContent = title;
+    t.style.color = ok ? "#16a34a" : "#dc2626";
+    b.textContent = body || "";
+    m.style.display = "flex";
+
+    // overlay click close
+    if (!m.__bound){
+      m.__bound = true;
+      m.addEventListener("click", (ev)=>{ if (ev.target === m) m.style.display = "none"; });
+    }
+
+    // Bind close button reliably (DOM may load after script)
+    const btn = document.getElementById("gsStatusCloseBtn");
+    if (btn && !btn.__bound){
+      btn.__bound = true;
+      btn.addEventListener("click", ()=>{ m.style.display = "none"; });
+    }
+  }
+  const __close = document.getElementById("gsStatusCloseBtn");
+  if (__close) __close.addEventListener("click", ()=>{
+    const m = document.getElementById("gsStatusModal");
+    if (m) m.style.display = "none";
+  });
+
+  function msg(t){
+    document.getElementById("msg").textContent = t || "";
+  }
+
+
+  // ---- Order Image Modal: close controls (X / click outside / ESC) ----
+  function __bindImgModalControls(){
+    const back = document.getElementById("imgModalBack");
+    const modal = document.getElementById("imgModal");
+    const closeBtn = document.getElementById("closeImgModal");
+    if (!back || !modal || !closeBtn) return;
+
+    // X button
+    closeBtn.addEventListener("click", (e)=>{
+      e.preventDefault();
+      e.stopPropagation();
+      __closeImgModal();
+    });
+
+    // Click outside modal closes
+    back.addEventListener("click", (e)=>{
+      if (e.target === back) __closeImgModal();
+    });
+
+    // Prevent clicks inside from bubbling to back
+    modal.addEventListener("click", (e)=> e.stopPropagation());
+
+    // ESC closes (only if open)
+    document.addEventListener("keydown", (e)=>{
+      if (e.key !== "Escape") return;
+      const b = document.getElementById("imgModalBack");
+      if (b && b.style.display !== "none") __closeImgModal();
+    });
+  }
+
+  __bindImgModalControls(); // DOM already ready — call directly
+
+
+  // ===== V38-PATCH: week-on-load + Today button + search jump =====
+  function __jumpToISO(targetISO, {forceWeek=true} = {}){
+    if (!targetISO) return;
+    const d = new Date(String(targetISO) + "T00:00:00");
+    if (isNaN(d)) return;
+
+    if (forceWeek) viewMode = 'week';
+    weekAnchorISO = toISO(d);
+
+    selectedMonth = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;
+    if (monthPicker) monthPicker.value = selectedMonth;
+
+    try{ updateNavLabels(); }catch(e){}
+    render();
+
+    const iso = toISO(d);
+    setTimeout(()=>{
+      const el = document.querySelector(`[data-iso="${iso}"]`);
+      if (el && el.scrollIntoView) el.scrollIntoView({block:"center", inline:"center"});
+    }, 0);
+  }
+
+  // Ensure initial view shows CURRENT week
+  (function(){
+    const now = new Date();
+    __jumpToISO(toISO(now), {forceWeek:true});
+  })();
+
+  // Wire "Today" button (was missing in original)
+  (function(){
+    const btn = document.getElementById("todayBtn");
+    if (!btn) return;
+    btn.addEventListener("click", ()=>{
+      __jumpToISO(toISO(new Date()), {forceWeek:true});
+      flashToast("קפצנו לשבוע הנוכחי");
+    });
+  })();
+
+  // Search: jump to the date where the matching order is located (supplyISO)
+  (function(){
+    const sb = document.getElementById("searchBox");
+    if (!sb) return;
+
+    let __jumpTimer = null;
+    sb.addEventListener("input", ()=>{
+      const q = digitsOnly(sb.value || "").trim();
+      if (__jumpTimer) clearTimeout(__jumpTimer);
+      if (!q) return;
+      __jumpTimer = setTimeout(()=>{
+        // חיפוש חלקי — includes במקום שוויון מלא
+        const o = orders.find(x => {
+          const id = digitsOnly(x.orderId || x.orderNumber || x.id || "");
+          return id && id.includes(q);
+        });
+        if (o && o.supplyISO){
+          __jumpToISO(String(o.supplyISO), {forceWeek:false});
+          flashToast("נמצאה הזמנה — קפצנו לתאריך");
+        }
+      }, 120);
+    });
+  })();
+  // ===== /V38-PATCH =====
+
+  // ---- Material calculator modal ----
+  (()=>{
+    const openMaterialCalcBtn = document.getElementById("openMaterialCalcBtn");
+    function openMaterialModal(){ const b=document.getElementById("materialModalBack"); if(b) b.style.display="flex"; }
+    function closeMaterialModal(){ const b=document.getElementById("materialModalBack"); if(b) b.style.display="none"; }
+    if (openMaterialCalcBtn) openMaterialCalcBtn.addEventListener("click", openMaterialModal);
+
+    // Delegation for modal close buttons
+    document.addEventListener("click", (e)=>{
+      const t = e.target; if (!t) return;
+      if (t.id === "closeMaterialModal" || t.id === "materialModalBack"){ closeMaterialModal(); return; }
+      if (t.id === "closeImgModal" || t.id === "imgModalBack"){ __closeImgModal(); return; }
+    });
+    document.addEventListener("keydown", (e)=>{
+      if (e.key === "Escape"){ closeMaterialModal(); __closeImgModal(); }
+    });
+  })();
+
+  // ---- Refresh from shared JSON file (disk) ----
+  const refreshBtn = document.getElementById("refreshBtn");
+  if (refreshBtn){
+    refreshBtn.addEventListener("click", async () => {
+      try{
+        const loaded = await tryLoadOrdersFromDisk();
+        if (!loaded){
+          msg('לא נמצא קובץ JSON מקושר. לחץ על "קבע קובץ JSON לשמירה" ובחר את הקובץ המשותף.');
+        }else{
+          msg("רוענן מהקובץ המשותף.");
+        }
+      }catch(e){
+        msg("רענון נכשל (בדוק הרשאות לקובץ/תיקייה).");
+      }
+    });
+  }
+
+})();
+
+</script>
+
+<div id="gsStatusModal" style="
+display:none; position:fixed; inset:0; background:rgba(0,0,0,.35);
+align-items:center; justify-content:center; z-index:99999;">
+  <div style="background:#fff; padding:20px 24px; border-radius:12px;
+              min-width:340px; max-width:520px; font-family:system-ui;">
+    <div id="gsStatusTitle" style="font-weight:900; margin-bottom:6px"></div>
+    <div id="gsStatusBody" style="font-size:13px; white-space:pre-wrap; color:#111"></div>
+    <button id="gsStatusCloseBtn" type="button"
+            style="margin-top:14px;padding:6px 12px;border-radius:8px;
+                   border:0;background:#2563eb;color:#fff;font-weight:700;cursor:pointer">
+      סגור
+    </button>
+  </div>
+</div>
+
+<div id="trashZone" style="display:none" aria-label="מחיקה">
+  <div class="trashInner">🗑️</div>
+  <div class="trashText">גרור לכאן למחיקה</div>
+</div>
+
+<div id="undoToast" style="display:none" role="status" aria-live="polite">
+  <div id="undoText">ההזמנה נמחקה</div>
+  <button id="undoBtn" type="button">בטל</button>
+</div>
+
+<div id="materialModalBack">
+  <div id="materialModal">
+    <div id="materialModalHeader">
+      <span>חישוב חומר גלם</span>
+      <button id="closeMaterialModal" type="button">✕</button>
+    </div>
+    <iframe 
+      id="materialIframe"
+      src="חישוב חומר גלם_עדכון פלטה לפי חומר.html"
+      frameborder="0">
+    </iframe>
+  </div>
+</div>
+
+
+<div id="imgModalBack">
+  <div id="imgModal" role="dialog" aria-modal="true" aria-label="תמונה להזמנה">
+    <div id="imgModalHeader">
+      <span id="imgModalTitle">תמונה להזמנה</span>
+      <button id="closeImgModal" type="button">✕</button>
+    </div>
+    <div id="imgModalBody">
+      <img id="imgModalImg" alt="תמונה להזמנה" />
+    </div>
+  </div>
+</div>
+
+
+</body>
+
+</html>

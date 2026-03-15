@@ -1,0 +1,2119 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>מחשבון חו״ג / ניצול פלטה (NESTING)</title>
+  <style>
+  :root{
+    --bg:#f0f3f8;--paper:#fff;--text:#0f172a;--text2:#334155;--muted:#64748b;--muted2:#94a3b8;
+    --indigo:#4f46e5;--indigo-bg:rgba(79,70,229,.08);--indigo-border:rgba(79,70,229,.2);
+    --ok:#059669;--ok-bg:rgba(5,150,105,.09);--ok-border:rgba(5,150,105,.2);
+    --warn:#d97706;--warn-bg:rgba(217,119,6,.09);
+    --danger:#dc2626;--danger-bg:rgba(220,38,38,.09);--danger-border:rgba(220,38,38,.2);
+    --border:rgba(15,23,42,.08);--border2:rgba(15,23,42,.13);
+    --shadow-sm:0 1px 3px rgba(15,23,42,.07),0 1px 2px rgba(15,23,42,.04);
+    --shadow:0 4px 16px rgba(15,23,42,.09),0 2px 6px rgba(15,23,42,.05);
+    --shadow-lg:0 12px 32px rgba(15,23,42,.12),0 4px 12px rgba(15,23,42,.07);
+    --r-sm:10px;--r:14px;--r-lg:18px;
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+  html{overflow-x:hidden;}
+  body{
+    font-family:'Heebo',system-ui,-apple-system,Arial,sans-serif;
+    direction:rtl;background:var(--bg);color:var(--text);
+    min-height:100vh;font-size:14px;line-height:1.55;
+  }
+
+  /* ── HEADER ────────────────────────────────────── */
+  .appHeader{
+    position:sticky;top:0;z-index:500;
+    height:52px;background:#0f172a;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:0 20px;box-shadow:0 2px 12px rgba(0,0,0,.2);
+  }
+  .appTitle{display:flex;align-items:center;gap:10px;color:#fff;font-weight:800;font-size:15px;}
+  .brand-icon{
+    width:30px;height:30px;border-radius:8px;flex-shrink:0;
+    background:linear-gradient(135deg,var(--indigo),#7c3aed);
+    display:flex;align-items:center;justify-content:center;font-size:16px;
+  }
+  .header-sub{font-size:11px;color:rgba(255,255,255,.4);font-weight:500;}
+
+  /* ── LAYOUT ────────────────────────────────────── */
+  .wrap{max-width:1180px;margin:0 auto;padding:16px 16px 40px;}
+
+  /* ── CARD ──────────────────────────────────────── */
+  .card{
+    background:var(--paper);border:1.5px solid var(--border);
+    border-radius:var(--r-lg);padding:18px;
+    box-shadow:var(--shadow-sm);margin-bottom:12px;
+  }
+  h1{font-size:20px;font-weight:900;margin:0 0 6px;letter-spacing:-.2px;}
+  h2{font-size:15px;font-weight:800;margin:0 0 12px;color:var(--text);}
+  .muted{color:var(--muted);font-size:13px;}
+
+  /* ── GRIDS ─────────────────────────────────────── */
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .row3{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;}
+
+  /* ── FORM CONTROLS ──────────────────────────────── */
+  label{display:block;font-size:12px;font-weight:700;color:var(--text2);margin-bottom:5px;letter-spacing:.2px;}
+  input,select{
+    width:100%;box-sizing:border-box;padding:9px 11px;
+    border-radius:var(--r-sm);border:1.5px solid var(--border2);
+    font-size:13px;font-weight:500;background:var(--bg);color:var(--text);
+    font-family:inherit;outline:none;transition:border-color .15s,box-shadow .15s;
+  }
+  input:focus,select:focus{
+    border-color:var(--indigo);box-shadow:0 0 0 3px var(--indigo-bg);
+  }
+  input::placeholder{color:var(--muted2);}
+  input[type=file]{background:var(--paper);border-style:dashed;cursor:pointer;padding:8px;}
+  input:disabled{opacity:.6;cursor:not-allowed;}
+
+  /* ── BUTTONS ────────────────────────────────────── */
+  button{
+    width:100%;padding:9px 14px;border-radius:var(--r-sm);
+    border:1.5px solid var(--border2);background:var(--bg);color:var(--text2);
+    cursor:pointer;font-weight:700;font-size:13px;font-family:inherit;
+    transition:all .15s;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    white-space:nowrap;
+  }
+  button:hover{background:#e2e6f0;transform:translateY(-1px);box-shadow:var(--shadow-sm);}
+  button:active{transform:none;box-shadow:none;}
+  .btn{cursor:pointer;font-family:inherit;font-size:13px;font-weight:700;}
+  .btn.secondary{background:var(--paper);color:var(--text2);}
+  .btn.danger{background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger);}
+  .btn.danger:hover{background:rgba(220,38,38,.16);}
+  .btn.ok{background:var(--ok-bg);border-color:var(--ok-border);color:var(--ok);}
+  .btn.ok:hover{background:rgba(5,150,105,.16);}
+
+  .inline{display:flex;gap:8px;align-items:flex-end;}
+  .inline button{flex:1;}
+
+  /* ── PILL (status) ──────────────────────────────── */
+  .pill{
+    display:inline-flex;align-items:center;gap:6px;
+    padding:5px 12px;border-radius:999px;
+    background:var(--bg);border:1.5px solid var(--border2);
+    font-size:12px;font-weight:700;color:var(--muted);
+  }
+  .pill.ok{background:var(--ok-bg);border-color:var(--ok-border);color:var(--ok);}
+  .pill.ok::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--ok);}
+  .pill.bad{background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger);}
+  .pill.bad::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--danger);}
+
+  /* ── NOTE ───────────────────────────────────────── */
+  .note{
+    background:var(--indigo-bg);border:1.5px solid var(--indigo-border);
+    padding:10px 12px;border-radius:var(--r-sm);font-size:12.5px;
+    color:var(--text2);line-height:1.55;
+  }
+
+  /* ── DETAILS/SUMMARY ────────────────────────────── */
+  details{border:1.5px solid var(--border);border-radius:var(--r-sm);padding:10px 12px;margin-top:10px;}
+  details[open]{padding-bottom:14px;}
+  details>summary{
+    cursor:pointer;font-weight:700;font-size:13px;color:var(--text);
+    list-style:none;display:flex;align-items:center;gap:7px;
+  }
+  details>summary::before{
+    content:'▶';font-size:9px;color:var(--muted2);transition:transform .2s;
+    display:inline-block;
+  }
+  details[open]>summary::before{transform:rotate(90deg);}
+
+  /* ── RESULT BLOCK ───────────────────────────────── */
+  .result{font-size:14px;line-height:1.8;color:var(--text);}
+  .result div{padding:2px 0;}
+  .result b{color:var(--text);font-weight:700;}
+  .result .muted{font-size:12px;color:var(--muted);}
+
+  /* ── MONO ───────────────────────────────────────── */
+  .mono{
+    font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace;
+    font-size:12px;background:rgba(15,23,42,.05);padding:1px 5px;
+    border-radius:5px;border:1px solid var(--border2);
+  }
+
+  /* ── CANVAS ─────────────────────────────────────── */
+  .canvasWrap{background:var(--bg);border-radius:var(--r);padding:4px;border:1.5px solid var(--border);}
+  canvas{width:100%;max-width:980px;height:auto;border-radius:10px;background:#fff;display:block;}
+
+  /* ── FOOTER ─────────────────────────────────────── */
+  footer{text-align:center;color:var(--muted2);font-size:12px;padding:12px 0 24px;cursor:default;}
+  footer:hover{color:var(--muted);}
+
+  /* ── MISC ───────────────────────────────────────── */
+  .hide{display:none!important;}
+  [style*="height:10px"]{height:10px;display:block;}
+  [style*="height:8px"]{height:8px;display:block;}
+
+  /* ── SNAKE MODAL ────────────────────────────────── */
+  .modalBack{
+    position:fixed;inset:0;background:rgba(15,23,42,.65);
+    display:none;align-items:center;justify-content:center;
+    padding:18px;z-index:9999;backdrop-filter:blur(4px);
+  }
+  .modal{
+    width:min(940px,100%);background:#0b1220;
+    border:1px solid rgba(255,255,255,.12);border-radius:var(--r-lg);
+    box-shadow:0 20px 60px rgba(0,0,0,.45);overflow:hidden;
+  }
+  .modalHeader{
+    padding:14px 18px 10px;border-bottom:1px solid rgba(255,255,255,.1);color:#fff;
+  }
+  .modalHeader h3{margin:0;font-size:22px;font-weight:900;}
+  .modalBody{
+    padding:14px 18px 18px;
+    display:grid;grid-template-columns:1fr 300px;gap:14px;
+    color:rgba(255,255,255,.85);
+  }
+  .modalBody .panel{
+    background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);
+    border-radius:var(--r);padding:12px;
+  }
+  .snakeCanvas{
+    width:100%;border-radius:var(--r-sm);
+    border:1px solid rgba(255,255,255,.1);
+    background:radial-gradient(1200px 400px at 50% 0%,rgba(0,255,128,.15),rgba(0,0,0,0)),#060b14;
+  }
+  .bigClose{
+    padding:12px;font-size:16px;border-radius:var(--r-sm);
+    border:1px solid rgba(255,255,255,.15);background:#10b981;
+    color:#062014;cursor:pointer;font-weight:800;width:100%;
+    transition:filter .15s;
+  }
+  .bigClose:hover{filter:brightness(1.06);}
+  .kbd{
+    font-family:ui-monospace,monospace;font-size:11px;padding:2px 5px;
+    border-radius:6px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.13);
+  }
+
+  @media(max-width:760px){
+    .grid,.row,.row3{grid-template-columns:1fr;}
+    .modalBody{grid-template-columns:1fr;}
+    .appHeader{padding:0 12px;}
+  }
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="appHeader">
+  <div class="appTitle">
+    <div class="brand-icon">⚗️</div>
+    מחשבון חו״ג / ניצול פלטה (NESTING)
+  </div>
+  <span class="header-sub">V9 · Enav Sharon Kristal · 2026</span>
+</div>
+<div class="wrap">
+    <div class="card">
+      <div class="muted">בחירה: <b>מלבן</b> (MaxRects), <b>עיגול</b> (Hex packing), או <b>צורני (DXF)</b> (DXF→מסכה). כולל חישוב עלות לפי חומר גלם וניתוח אוריינטציה מיטבית.</div>
+    </div>
+
+    <div class="card">
+      <h2>קלט כללי</h2>
+      <div class="grid">
+        <div>
+          <label for="sheetW">רוחב פלטה (מ״מ)</label>
+          <input id="sheetW" type="number" min="1" step="1" value="2000">
+        </div>
+        <div>
+          <label for="sheetH">גובה/אורך פלטה (מ״מ)</label>
+          <input id="sheetH" type="number" min="1" step="1" value="1000">
+        </div>
+        <div>
+          <label for="shapeType">סוג צורה</label>
+          <select id="shapeType">
+            <option value="rect" selected>מלבנית</option>
+            <option value="circle">עיגול</option>
+            <option value="svg">צורנית (DXF)</option>
+          </select>
+        </div>
+        <div>
+          <label for="gap">רווח מינימלי בין אלמנטים (מ״מ)</label>
+          <input id="gap" type="number" min="0" step="0.5" value="5">
+        </div>
+      </div>
+
+      <div style="height:10px"></div>
+
+      <div class="row">
+        <div>
+          <label for="sheetMargin">רווח מקצה הפלטה (מ״מ)</label>
+          <input id="sheetMargin" type="number" min="0" step="1" value="10">
+        </div>
+        <div>
+          <label for="qty">כמה מוצרים צריך בסך הכל?</label>
+          <input id="qty" type="number" min="1" step="1" value="100">
+        </div>
+      </div>
+
+      <div style="height:10px"></div>
+
+      <div class="row">
+        <div>
+          <label for="allowRotate">סיבוב אוטומטי (90°)</label>
+          <select id="allowRotate">
+            <option value="1" selected>כן</option>
+            <option value="0">לא</option>
+          </select>
+        </div>
+        <div>
+          <div class="note"> </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RECT UI -->
+    <div class="card" id="rectCard">
+      <h2>מוצר מלבני</h2>
+      <div class="grid">
+        <div>
+          <label for="prodW">רוחב מוצר (מ״מ)</label>
+          <input id="prodW" type="number" min="1" step="1" value="200">
+        </div>
+        <div>
+          <label for="prodH">גובה/אורך מוצר (מ״מ)</label>
+          <input id="prodH" type="number" min="1" step="1" value="150">
+        </div>
+      </div>
+      <div style="height:8px"></div>
+      <div class="note">מלבן: ברירת מחדל MaxRects (Best Short Side Fit). Gap מיושם ע״י “ניפוח” (w+gap, h+gap). אם חומר הוא <b>סובלימציה</b> — אין Nesting, רק בדיקת עומד/שוכב (Grid).</div>
+    </div>
+
+    <!-- CIRCLE UI -->
+    <div class="card hide" id="circleCard">
+      <h2>מוצר עגול</h2>
+      <div class="grid">
+        <div>
+          <label for="circleD">קוטר עיגול (מ״מ)</label>
+          <input id="circleD" type="number" min="1" step="1" value="100">
+        </div>
+        <div class="note">עיגולים: Hex packing (שורות מוזחות). Gap נמדד כהפרדה מינימלית בין עיגולים.</div>
+      </div>
+    </div>
+
+    <!-- DXF UI -->
+    <div class="card hide" id="svgCard">
+      <h2>מוצר צורני (DXF)</h2>
+      <div class="row">
+        <div>
+          <label for="dxfFile">בחר קובץ DXF</label>
+          <input id="dxfFile" type="file" accept=".dxf,application/dxf,text/plain">
+        </div>
+        <div>
+          <label for="resolutionMm">רזולוציה לנסטינג (מ״מ לפיקסל)</label>
+          <input id="resolutionMm" type="number" min="0.5" step="0.5" value="2">
+        </div>
+      </div>
+
+      <div style="height:10px"></div>
+
+      <div class="grid">
+        <div>
+          <label for="fillRule">Fill rule (למילוי פוליליינים/ספליינים סגורים)</label>
+          <select id="fillRule">
+            <option value="nonzero" selected>nonzero</option>
+            <option value="evenodd">evenodd</option>
+          </select>
+        </div>
+        <div class="note">הגודל נלקח מה-DXF עצמו (Bounds) ומוצג במ״מ. נתמך: LINE/CIRCLE/ARC/POLYLINE/LWPOLYLINE/INSERT+BLOCKS/SPLINE.</div>
+      </div>
+
+      <div style="height:10px"></div>
+      <div class="muted" id="dxfInfo">לא נטען DXF עדיין.</div>
+    </div>
+
+    <!-- MATERIALS -->
+    <div class="card" id="materialsCard">
+      <h2>חומרי גלם</h2>
+      <div class="row">
+        <div>
+          <label for="materialSelect">בחר חומר גלם</label>
+          <select id="materialSelect"></select>
+        </div>
+        <div>
+          <label>מחיר לפלטה (₪)</label>
+          <input id="pricePerSheet" type="number" min="0" step="1" value="0" disabled>
+        </div>
+      </div>
+
+      <div style="height:10px"></div>
+
+      <details>
+        <summary>ניהול חומרי גלם (הוספה/עדכון/מחיקה)</summary>
+        <div style="height:10px"></div>
+        <div class="row3">
+          <div>
+            <label for="matName">שם חומר גלם</label>
+            <input id="matName" type="text" placeholder='לדוגמה: נירוסטה מט 1 מ"מ'>
+          </div>
+          <div>
+            <label for="matPrice">מחיר לפלטה (₪)</label>
+            <input id="matPrice" type="number" min="0" step="1" value="0">
+          </div>
+          <div class="inline">
+            <button class="btn ok" id="addUpdateBtn" type="button">✓ הוסף/עדכן</button>
+            <button class="btn danger" id="deleteBtn" type="button">✕ מחק נבחר</button>
+          </div>
+        </div>
+        <div style="height:8px"></div>
+        <div class="row">
+          <div>
+            <label for="matSheetW">רוחב פלטה לחומר (מ״מ)</label>
+            <input id="matSheetW" type="number" min="1" step="1" placeholder="אוטומטי לפי שם החומר">
+          </div>
+          <div>
+            <label for="matSheetH">גובה/אורך פלטה לחומר (מ״מ)</label>
+            <input id="matSheetH" type="number" min="1" step="1" placeholder="אוטומטי לפי שם החומר">
+          </div>
+        </div>
+        <div style="height:8px"></div>
+        <div class="muted">החומרים נשמרים מקומית בדפדפן (localStorage).</div>
+      </details>
+    </div>
+
+    <div class="card">
+      <h2>תוצאה</h2>
+      <div id="status" class="pill">מוכן</div>
+      <div style="height:10px"></div>
+      <div id="result" class="result"></div>
+
+      <details style="margin-top: 10px;">
+        <summary>פרטים טכניים (לבדיקה)</summary>
+        <div style="height:10px"></div>
+        <div id="tech" class="muted"></div>
+      </details>
+
+      <div style="height:14px"></div>
+      <h2>הדמיה לפלטה אחת</h2>
+      <div class="muted">מוצג סידור בתוך “אזור עבודה” (פלטה פחות שוליים).</div>
+      <div style="height:10px"></div>
+      <div class="canvasWrap">
+        <canvas id="nestCanvas" width="980" height="520"></canvas>
+      </div>
+    </div>
+
+    <footer title="↑↑↓↓←→←→ 🎮">תוכנת חישוב חו״ג של ענב שרון קריסטל · 2026 · <span style="opacity:.6">press ↑↑↓↓←→←→</span></footer>
+  </div>
+
+  <!-- Easter egg modal -->
+  <div id="eggBack" class="modalBack" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modalHeader">
+        <h3>נכתב וקודד ע״י ענב שרון קריסטל</h3>
+      </div>
+      <div class="modalBody">
+        <div class="panel">
+          <canvas id="snakeCanvas" class="snakeCanvas" width="620" height="420"></canvas>
+        </div>
+        <div class="panel">
+          <div style="font-size:14px; line-height:1.7; margin-bottom:10px;">
+            <div><b>Snake</b> קלאסי. שליטה עם החיצים.</div>
+            <div class="muted" style="color:rgba(255,255,255,.7);">אין פסילה “אוטומטית” — הבעיה תוקנה (כיוון הפוך חסום, תזמון יציב).</div>
+          </div>
+          <div id="snakeHud" style="font-size:14px; margin-bottom:10px;"></div>
+          <button id="eggClose" class="bigClose" type="button">סגור וחזור לתוכנה</button>
+          <div style="height:10px"></div>
+          <button id="snakeRestart" class="btn secondary" type="button" style="background:rgba(255,255,255,.10); color:#fff; border-color:rgba(255,255,255,.18); padding:12px; border-radius:14px;">התחל מחדש</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  // ---------- Materials (defaults) ----------
+  const DEFAULT_MATERIALS = {
+    "סובלימציה": {price: 18, sheetW: 630, sheetH: 300},
+
+    "ברזל 0.8 מ\"מ": {price: 180, sheetW: 1250, sheetH: 1250},
+    "ברזל 1 מ\"מ": {price: 180, sheetW: 1250, sheetH: 1250},
+    "ברזל 1.25 מ\"מ": {price: 180, sheetW: 1250, sheetH: 1250},
+    "ברזל 1.5 מ\"מ": {price: 180, sheetW: 1250, sheetH: 1250},
+    "ברזל 2 מ\"מ": {price: 180, sheetW: 1250, sheetH: 1250},
+
+    "נירוסטה מוברשת 0.8 מ\"מ": {price: 270, sheetW: 1250, sheetH: 1250},
+    "נירוסטה מוברשת 1 מ\"מ": {price: 270, sheetW: 1250, sheetH: 1250},
+    "נירוסטה מבריקה 0.8 מ\"מ": {price: 270, sheetW: 1250, sheetH: 1250},
+    "נירוסטה מבריקה 1 מ\"מ": {price: 270, sheetW: 1250, sheetH: 1250},
+    "נירוסטה מט 0.8 מ\"מ": {price: 270, sheetW: 1250, sheetH: 1250},
+    "נירוסטה מט 1 מ\"מ": {price: 270, sheetW: 1250, sheetH: 1250},
+
+    "פרספקס 1 מ\"מ": {price: 300, sheetW: 1250, sheetH: 850},
+    "פרספקס 2 מ\"מ": {price: 300, sheetW: 1250, sheetH: 850},
+    "פרספקס 3 מ\"מ": {price: 300, sheetW: 1250, sheetH: 850},
+    "פרספקס 4 מ\"מ": {price: 300, sheetW: 1250, sheetH: 850},
+    "פרספקס 5 מ\"מ": {price: 300, sheetW: 1250, sheetH: 850},
+    "פרספקס 6 מ\"מ": {price: 300, sheetW: 1250, sheetH: 850},
+    "פרספקס 10 מ\"מ": {price: 300, sheetW: 1250, sheetH: 850}
+  };
+
+  const STORAGE_KEY = 'hug_materials_v5';
+  const STORAGE_KEY_OLD = 'hug_materials_v4';
+
+  function inferSheetSizeByName(name){
+    const n = (name || '').toString();
+    if (n.includes('סובלימציה')) return {w:630, h:300};
+    if (n.includes('פרספקס')) return {w:1250, h:850};
+    if (n.includes('ברזל') || n.includes('נירוסטה')) return {w:1250, h:1250};
+    return null;
+  }
+
+  function normalizeMaterialEntry(name, val){
+    // Backward compat: old format was { "name": number }
+    if (typeof val === 'number'){
+      return {price: val, sheetW: null, sheetH: null};
+    }
+    if (!val || typeof val !== 'object'){
+      return {price: 0, sheetW: null, sheetH: null};
+    }
+    const price = Number(val.price ?? val);
+    const sheetW = Number(val.sheetW);
+    const sheetH = Number(val.sheetH);
+    return {
+      price: Number.isFinite(price) && price>=0 ? price : 0,
+      sheetW: Number.isFinite(sheetW) && sheetW>0 ? sheetW : null,
+      sheetH: Number.isFinite(sheetH) && sheetH>0 ? sheetH : null
+    };
+  }
+
+  function mergeMaterials(base, incoming){
+    const out = {};
+    // Start with defaults
+    for (const [k,v] of Object.entries(base)){
+      out[k] = normalizeMaterialEntry(k, v);
+    }
+    // Override with stored
+    if (incoming && typeof incoming === 'object'){
+      for (const [k,v] of Object.entries(incoming)){
+        out[k] = normalizeMaterialEntry(k, v);
+      }
+    }
+    return out;
+  }
+
+  function loadMaterials() {
+    try {
+      const rawNew = localStorage.getItem(STORAGE_KEY);
+      if (rawNew){
+        const parsed = JSON.parse(rawNew);
+        return mergeMaterials(DEFAULT_MATERIALS, parsed);
+      }
+      // Try old storage and migrate
+      const rawOld = localStorage.getItem(STORAGE_KEY_OLD);
+      if (rawOld){
+        const parsedOld = JSON.parse(rawOld);
+        const merged = mergeMaterials(DEFAULT_MATERIALS, parsedOld);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+        return merged;
+      }
+      return mergeMaterials(DEFAULT_MATERIALS, null);
+    } catch(e) {
+      return mergeMaterials(DEFAULT_MATERIALS, null);
+    }
+  }
+  function saveMaterials(materials){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(materials));
+  }
+
+  let materials = loadMaterials();
+
+  // ---------- Elements ----------
+  const el = (id) => document.getElementById(id);
+  const sheetW = el('sheetW');
+  const sheetH = el('sheetH');
+  const sheetMargin = el('sheetMargin');
+  const shapeType = el('shapeType');
+  const gap = el('gap');
+  const qty = el('qty');
+  const allowRotate = el('allowRotate');
+
+  const rectCard = el('rectCard');
+  const circleCard = el('circleCard');
+  const svgCard = el('svgCard');
+
+  const prodW  = el('prodW');
+  const prodH  = el('prodH');
+
+  const circleD = el('circleD');
+
+  const dxfFile = el('dxfFile');
+  const resolutionMm = el('resolutionMm');
+  const fillRule = el('fillRule');
+  const dxfInfo = el('dxfInfo');
+
+  const materialSelect = el('materialSelect');
+  const pricePerSheet  = el('pricePerSheet');
+  const matName = el('matName');
+  const matPrice = el('matPrice');
+  const matSheetW = el('matSheetW');
+  const matSheetH = el('matSheetH');
+  const addUpdateBtn = el('addUpdateBtn');
+  const deleteBtn = el('deleteBtn');
+
+  const status = el('status');
+  const result = el('result');
+  const tech = el('tech');
+
+  const canvas = el('nestCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // Easter egg
+  const eggBack = el('eggBack');
+  const eggClose = el('eggClose');
+  const snakeRestart = el('snakeRestart');
+  const snakeCanvas = el('snakeCanvas');
+  const sctx = snakeCanvas.getContext('2d');
+  const snakeHud = el('snakeHud');
+
+  // ---------- Utils ----------
+  function toNum(v){ return Number(v); }
+  function fmtInt(x){ return new Intl.NumberFormat('he-IL').format(x); }
+  function ceilToHalf(x){ return Math.ceil(x*2)/2; }
+  function fmtHalf(x){
+    const v = Math.round(x*2)/2;
+    return (v % 1 === 0) ? fmtInt(v) : (v.toFixed(1));
+  }
+  function fmtILS(x){
+    try { return new Intl.NumberFormat('he-IL', {style:'currency', currency:'ILS'}).format(x); }
+    catch(e){ return '₪' + (Math.round(x*100)/100).toFixed(2); }
+  }
+  function clamp(x,a,b){ return Math.max(a, Math.min(b,x)); }
+
+  function setError(msg){
+    status.textContent = 'שגיאה';
+    status.className = 'pill bad';
+    result.innerHTML = msg;
+    tech.textContent = '';
+    clearCanvas();
+  }
+
+  // ---------- Materials UI ----------
+  function applySheetSizeForMaterial(name){
+    const m = materials[name];
+    let w = m?.sheetW;
+    let h = m?.sheetH;
+
+    if (!Number.isFinite(w) || w<=0 || !Number.isFinite(h) || h<=0){
+      const inf = inferSheetSizeByName(name);
+      if (inf){ w = inf.w; h = inf.h; }
+    }
+
+    if (Number.isFinite(w) && w>0) sheetW.value = w;
+    if (Number.isFinite(h) && h>0) sheetH.value = h;
+  }
+
+  function refreshMaterialSelect(){
+    const names = Object.keys(materials);
+    materialSelect.innerHTML = '';
+    names.forEach(name => {
+      const opt = document.createElement('option');
+      opt.value = name;
+      opt.textContent = name;
+      materialSelect.appendChild(opt);
+    });
+    const last = localStorage.getItem('hug_selected_material');
+    if (last && materials[last] !== undefined){
+      materialSelect.value = last;
+    }
+    if (!materialSelect.value && names.length) materialSelect.value = names[0];
+    pricePerSheet.value = (materials[materialSelect.value]?.price ?? 0);
+    applySheetSizeForMaterial(materialSelect.value);
+  }
+
+  materialSelect.addEventListener('change', () => {
+    const name = materialSelect.value;
+    localStorage.setItem('hug_selected_material', name);
+    pricePerSheet.value = (materials[name]?.price ?? 0);
+    applySheetSizeForMaterial(name);
+    compute();
+  });
+
+  addUpdateBtn.addEventListener('click', () => {
+    const name = (matName.value || '').trim();
+    const price = Number(matPrice.value);
+    const w = Number(matSheetW.value);
+    const h = Number(matSheetH.value);
+
+    if (!name){ alert('חסר שם חומר.'); return; }
+    if (!Number.isFinite(price) || price < 0){ alert('מחיר לא תקין.'); return; }
+
+    // Optional: if empty/invalid -> keep null so auto rules (by name) can kick in
+    const sheetWmm = (Number.isFinite(w) && w > 0) ? Math.round(w) : null;
+    const sheetHmm = (Number.isFinite(h) && h > 0) ? Math.round(h) : null;
+
+    materials[name] = {price, sheetW: sheetWmm, sheetH: sheetHmm};
+    saveMaterials(materials);
+
+    refreshMaterialSelect();
+    materialSelect.value = name;
+    localStorage.setItem('hug_selected_material', name);
+
+    pricePerSheet.value = (materials[name]?.price ?? 0);
+    applySheetSizeForMaterial(name);
+
+    matName.value = '';
+    matPrice.value = 0;
+    matSheetW.value = '';
+    matSheetH.value = '';
+
+    compute();
+  });
+
+  deleteBtn.addEventListener('click', () => {
+    const name = materialSelect.value;
+    if (!name) return;
+    if (!confirm('למחוק את החומר: ' + name + ' ?')) return;
+    delete materials[name];
+    saveMaterials(materials);
+    refreshMaterialSelect();
+    pricePerSheet.value = (materials[materialSelect.value]?.price ?? 0);
+    compute();
+  });
+
+  // ---------- Canvas ----------
+  function clearCanvas(){ ctx.clearRect(0,0,canvas.width,canvas.height); }
+
+  function drawBorders(sheetWmm, sheetHmm, marginMm){
+    clearCanvas();
+    const pad = 16;
+    const cw = canvas.width - pad*2;
+    const ch = canvas.height - pad*2;
+    const scale = Math.min(cw / sheetWmm, ch / sheetHmm);
+    const ox = pad, oy = pad;
+
+    ctx.save();
+    ctx.strokeStyle = '#111827';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(ox, oy, sheetWmm*scale, sheetHmm*scale);
+
+    const innerW = Math.max(0, sheetWmm - 2*marginMm);
+    const innerH = Math.max(0, sheetHmm - 2*marginMm);
+    ctx.strokeStyle = '#98a2b3';
+    ctx.setLineDash([6,4]);
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(ox + marginMm*scale, oy + marginMm*scale, innerW*scale, innerH*scale);
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    return {scale, ox, oy, innerW, innerH};
+  }
+
+  // ---------- RECT NESTING (MaxRects) ----------
+  function rect(x,y,w,h){ return {x,y,w,h}; }
+  function fits(r, w, h){ return (w<=r.w && h<=r.h); }
+  function intersects(a,b){
+    return !(b.x>=a.x+a.w || b.x+b.w<=a.x || b.y>=a.y+a.h || b.y+b.h<=a.y);
+  }
+  function contains(a,b){
+    return (b.x>=a.x && b.y>=a.y && b.x+b.w<=a.x+a.w && b.y+b.h<=a.y+a.h);
+  }
+  function splitFreeNode(free, used){
+    if (!intersects(free, used)) return [free];
+    const out = [];
+    const fx=free.x, fy=free.y, fw=free.w, fh=free.h;
+    const ux=used.x, uy=used.y, uw=used.w, uh=used.h;
+
+    if (uy > fy && uy < fy + fh) out.push(rect(fx, fy, fw, uy - fy));
+    if (uy + uh < fy + fh) out.push(rect(fx, uy + uh, fw, (fy + fh) - (uy + uh)));
+
+    if (ux > fx && ux < fx + fw){
+      const top = Math.max(fy, uy);
+      const bottom = Math.min(fy + fh, uy + uh);
+      if (bottom > top) out.push(rect(fx, top, ux - fx, bottom - top));
+    }
+    if (ux + uw < fx + fw){
+      const top = Math.max(fy, uy);
+      const bottom = Math.min(fy + fh, uy + uh);
+      if (bottom > top) out.push(rect(ux + uw, top, (fx + fw) - (ux + uw), bottom - top));
+    }
+    return out.filter(r => r.w>0 && r.h>0);
+  }
+  function pruneFreeList(freeRects){
+    for (let i=0; i<freeRects.length; i++){
+      for (let j=i+1; j<freeRects.length; j++){
+        const a = freeRects[i], b = freeRects[j];
+        if (!a || !b) continue;
+        if (contains(a,b)){ freeRects.splice(j,1); j--; continue; }
+        if (contains(b,a)){ freeRects.splice(i,1); i--; break; }
+      }
+    }
+    return freeRects;
+  }
+  function scoreRect(free, w, h){
+    const leftoverW = free.w - w;
+    const leftoverH = free.h - h;
+    return {shortSide: Math.min(leftoverW, leftoverH), longSide: Math.max(leftoverW, leftoverH)};
+  }
+  function findPosition(freeRects, w, h, allowRot){
+    let best = null;
+    for (const fr of freeRects){
+      if (fits(fr, w, h)){
+        const s = scoreRect(fr, w, h);
+        const cand = {x: fr.x, y: fr.y, w, h, rotated:false, score:s};
+        if (!best || s.shortSide < best.score.shortSide || (s.shortSide===best.score.shortSide && s.longSide < best.score.longSide)) best = cand;
+      }
+      if (allowRot && fits(fr, h, w)){
+        const s = scoreRect(fr, h, w);
+        const cand = {x: fr.x, y: fr.y, w:h, h:w, rotated:true, score:s};
+        if (!best || s.shortSide < best.score.shortSide || (s.shortSide===best.score.shortSide && s.longSide < best.score.longSide)) best = cand;
+      }
+    }
+    return best;
+  }
+  function maxRectsPack(binW, binH, itemW, itemH, allowRot, limit=20000){
+    const placements = [];
+    let freeRects = [rect(0,0,binW,binH)];
+    for (let k=0; k<limit; k++){
+      const pos = findPosition(freeRects, itemW, itemH, allowRot);
+      if (!pos) break;
+      const used = rect(pos.x, pos.y, pos.w, pos.h);
+      placements.push(used);
+
+      const newFree = [];
+      for (const fr of freeRects){
+        const splits = splitFreeNode(fr, used);
+        for (const s of splits) newFree.push(s);
+      }
+      freeRects = pruneFreeList(newFree);
+      if (freeRects.length === 0) break;
+    }
+    return placements;
+  }
+  function packOneSheetRect(innerW, innerH, pw, ph, g, allowRot){
+    const iw = pw + g;
+    const ih = ph + g;
+    const placements = maxRectsPack(innerW, innerH, iw, ih, allowRot);
+    const offset = g/2;
+    const real = placements.map(p => ({ x:p.x+offset, y:p.y+offset, w:p.w-g, h:p.h-g, rot:false }))
+                           .filter(p => p.w>0 && p.h>0);
+    return {count: real.length, placements: real};
+  }
+
+  // Sublimation rect: grid only (standing/lying)
+  function packOneSheetRectGrid(innerW, innerH, pw, ph, g){
+    function countFor(w,h){
+      const cols = Math.floor((innerW + g) / (w + g));
+      const rows = Math.floor((innerH + g) / (h + g));
+      const count = Math.max(0, cols) * Math.max(0, rows);
+      return {cols, rows, count};
+    }
+    const a = countFor(pw, ph);
+    const b = countFor(ph, pw);
+    if (b.count > a.count) return {count:b.count, cols:b.cols, rows:b.rows, rot:true, w:ph, h:pw};
+    return {count:a.count, cols:a.cols, rows:a.rows, rot:false, w:pw, h:ph};
+  }
+
+  // ---------- CIRCLE NESTING (Hex packing) ----------
+  function packOneSheetCircle(innerW, innerH, diameter, g){
+    const r = diameter/2;
+    const pitchX = diameter + g;
+    const pitchY = pitchX * Math.sqrt(3)/2;
+
+    const placements = [];
+    for (let row=0;; row++){
+      const cy = r + row*pitchY;
+      if (cy > innerH - r + 1e-9) break;
+
+      const offset = (row % 2) * (pitchX/2);
+      for (let col=0;; col++){
+        const cx = r + offset + col*pitchX;
+        if (cx > innerW - r + 1e-9) break;
+        placements.push({cx, cy});
+      }
+    }
+    return {count: placements.length, placements, r};
+  }
+
+  // ---------- DXF NESTING (DXF → Raster mask packing) ----------
+  let dxfText = null;
+  let dxfNaturalSizeMm = null;
+  let dxfBitmap = null;
+  let shapeBitmap = null;
+
+  function readPairs(raw){
+    const lines = raw.replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n');
+    const pairs = [];
+    let i = 0;
+    while (i < lines.length){
+      while (i < lines.length && lines[i].trim() === '') i++;
+      if (i >= lines.length) break;
+      const codeLine = lines[i++].trim();
+      if (i >= lines.length) break;
+      const code = parseInt(codeLine, 10);
+      const value = (lines[i++] ?? '').trim();
+      if (!Number.isFinite(code)) continue;
+      pairs.push([code, value]);
+    }
+    return pairs;
+  }
+
+  function hasSection(pairs, name){
+    for (let i=0;i<pairs.length-1;i++){
+      if (pairs[i][0]===0 && pairs[i][1]==='SECTION' && pairs[i+1] && pairs[i+1][0]===2 && pairs[i+1][1]===name) return true;
+    }
+    return false;
+  }
+
+  function listEntityTypesInSection(pairs, sectionName){
+    let inSec = false;
+    const types = new Map();
+    for (let i=0;i<pairs.length;i++){
+      const [c,v] = pairs[i];
+      if (c===0 && v==='SECTION' && pairs[i+1] && pairs[i+1][0]===2){
+        inSec = (pairs[i+1][1] === sectionName);
+      }
+      if (!inSec) continue;
+      if (c===0 && v && v!=='ENDSEC' && v!=='SECTION'){
+        types.set(v, (types.get(v)||0)+1);
+      }
+      if (c===0 && v==='ENDSEC') inSec = false;
+    }
+    return [...types.entries()].sort((a,b)=>b[1]-a[1]);
+  }
+  function fmtTypes(types){
+    if (!types.length) return '—';
+    return types.slice(0,12).map(([t,c])=>`${t}(${c})`).join(', ') + (types.length>12 ? '…' : '');
+  }
+
+  // --- NURBS SPLINE evaluation (DXF SPLINE) ---
+  function findSpan(n, p, u, U){
+    // n = number of control points - 1
+    if (u >= U[n+1]) return n;
+    if (u <= U[p]) return p;
+    let low = p, high = n+1, mid = Math.floor((low+high)/2);
+    while (u < U[mid] || u >= U[mid+1]){
+      if (u < U[mid]) high = mid;
+      else low = mid;
+      mid = Math.floor((low+high)/2);
+    }
+    return mid;
+  }
+
+  function basisFuns(i, u, p, U){
+    const N = new Array(p+1).fill(0);
+    const left = new Array(p+1).fill(0);
+    const right = new Array(p+1).fill(0);
+    N[0] = 1.0;
+    for (let j=1;j<=p;j++){
+      left[j] = u - U[i+1-j];
+      right[j] = U[i+j] - u;
+      let saved = 0.0;
+      for (let r=0;r<j;r++){
+        const den = right[r+1] + left[j-r];
+        const temp = den !== 0 ? (N[r] / den) : 0;
+        N[r] = saved + right[r+1] * temp;
+        saved = left[j-r] * temp;
+      }
+      N[j] = saved;
+    }
+    return N;
+  }
+
+  function evalNurbsPoint(u, spline){
+    const p = spline.degree;
+    const P = spline.ctrl;           // [{x,y}]
+    const W = spline.weights || [];  // weights
+    const U = spline.knots;          // knot vector
+    const n = P.length - 1;
+    const span = findSpan(n, p, u, U);
+    const N = basisFuns(span, u, p, U);
+
+    // Rational curve
+    let CwX = 0, CwY = 0, wSum = 0;
+    for (let j=0;j<=p;j++){
+      const idx = span - p + j;
+      const w = (W[idx] !== undefined && Number.isFinite(W[idx])) ? W[idx] : 1.0;
+      const Njw = N[j] * w;
+      CwX += Njw * P[idx].x;
+      CwY += Njw * P[idx].y;
+      wSum += Njw;
+    }
+    if (wSum === 0) return {x: P[Math.max(0, Math.min(n, span))].x, y: P[Math.max(0, Math.min(n, span))].y};
+    return {x: CwX / wSum, y: CwY / wSum};
+  }
+
+  function sampleSplineToPolyline(spline, targetPts){
+    // Validate minimal data
+    if (!spline || !spline.knots || spline.knots.length < 2 || !spline.ctrl || spline.ctrl.length < 2) return [];
+    const p = spline.degree ?? 3;
+    const U = spline.knots;
+    const n = spline.ctrl.length - 1;
+
+    // Valid knot count should be n+p+2
+    // If DXF is weird, we still attempt with what we have.
+    const u0 = U[p] ?? U[0];
+    const u1 = U[n+1] ?? U[U.length-1];
+    if (!Number.isFinite(u0) || !Number.isFinite(u1) || u1 <= u0) return [];
+
+    const m = clamp(Math.floor(targetPts || 180), 40, 800);
+    const pts = [];
+    for (let k=0;k<=m;k++){
+      const t = k / m;
+      const u = u0 + (u1 - u0) * t;
+      const pnt = evalNurbsPoint(u, spline);
+      pts.push([pnt.x, pnt.y]);
+    }
+    // Cleanup duplicate consecutive points
+    const out = [];
+    let last = null;
+    for (const pt of pts){
+      if (!last){ out.push(pt); last = pt; continue; }
+      const dx = pt[0]-last[0], dy = pt[1]-last[1];
+      if ((dx*dx+dy*dy) > 1e-12) { out.push(pt); last = pt; }
+    }
+    return out;
+  }
+
+  function parseBlocksAndEntities(raw){
+    const pairs = readPairs(raw);
+    const blocks = new Map();
+
+    function parseEntityStream(startIdx, stopOnEndSec){
+      const ents = [];
+      let idx = startIdx;
+      let cur = null;
+      let currentPolyline = null;
+
+      function pushCur(){
+        if (!cur) return;
+        if (cur.type==='VERTEX' || cur.type==='SEQEND') return;
+        ents.push(cur);
+        cur = null;
+      }
+
+      while (idx < pairs.length){
+        const [code,val] = pairs[idx++];
+
+        if (code===0){
+          if (stopOnEndSec && val==='ENDSEC'){ pushCur(); return {ents, idx}; }
+          if (val==='ENDBLK'){ pushCur(); return {ents, idx}; }
+
+          if (val==='VERTEX'){ cur = {type:'VERTEX', _vx:null}; continue; }
+          if (val==='SEQEND'){
+            cur = {type:'SEQEND'};
+            pushCur();
+            currentPolyline=null;
+            continue;
+          }
+
+          pushCur();
+          cur = {type: val};
+
+          if (val==='LWPOLYLINE'){ cur.verts=[]; cur.closed=false; cur._vx=null; }
+          if (val==='POLYLINE'){ cur.verts=[]; cur.closed=false; currentPolyline = cur; }
+          if (val==='INSERT'){ cur.name=null; cur.x=0; cur.y=0; cur.sx=1; cur.sy=1; cur.rot=0; }
+          if (val==='SPLINE'){
+            cur.degree = 3;
+            cur.flags = 0;
+            cur.knots = [];
+            cur.weights = [];
+            cur.ctrl = [];
+            cur._tmpX = null;
+            cur._tmpFitX = null;
+            // DXF: ctrl pts 10/20, fit pts 11/21 (לא משתמשים כאן)
+          }
+          continue;
+        }
+
+        if (!cur) continue;
+        const num = (() => { const n=parseFloat(val); return Number.isFinite(n)?n:null; })();
+
+        if (cur.type==='LINE'){
+          if (code===10) cur.x1=num;
+          if (code===20) cur.y1=num;
+          if (code===11) cur.x2=num;
+          if (code===21) cur.y2=num;
+        } else if (cur.type==='CIRCLE'){
+          if (code===10) cur.cx=num;
+          if (code===20) cur.cy=num;
+          if (code===40) cur.r=num;
+        } else if (cur.type==='ARC'){
+          if (code===10) cur.cx=num;
+          if (code===20) cur.cy=num;
+          if (code===40) cur.r=num;
+          if (code===50) cur.a0=num;
+          if (code===51) cur.a1=num;
+        } else if (cur.type==='LWPOLYLINE'){
+          if (code===70){ const f=parseInt(val,10); if (Number.isFinite(f)) cur.closed = (f & 1) === 1; }
+          if (code===10) cur._vx = num;
+          if (code===20){
+            if (cur._vx!==null && num!==null) cur.verts.push([cur._vx,num]);
+            cur._vx=null;
+          }
+        } else if (cur.type==='POLYLINE'){
+          if (code===70){ const f=parseInt(val,10); if (Number.isFinite(f)) cur.closed = (f & 1) === 1; }
+        } else if (cur.type==='VERTEX'){
+          if (!currentPolyline) continue;
+          if (code===10) cur._vx = num;
+          if (code===20){
+            if (cur._vx!==null && num!==null) currentPolyline.verts.push([cur._vx, num]);
+            cur._vx=null;
+          }
+        } else if (cur.type==='INSERT'){
+          if (code===2) cur.name = val;
+          if (code===10) cur.x = num ?? 0;
+          if (code===20) cur.y = num ?? 0;
+          if (code===41) cur.sx = (num ?? 1) || 1;
+          if (code===42) cur.sy = (num ?? 1) || 1;
+          if (code===50) cur.rot = (num ?? 0) || 0;
+        } else if (cur.type==='SPLINE'){
+          if (code===70){ const f=parseInt(val,10); if (Number.isFinite(f)) cur.flags = f; }
+          if (code===71){ const d=parseInt(val,10); if (Number.isFinite(d)) cur.degree = d; }
+          if (code===40 && num!==null) cur.knots.push(num);
+          if (code===41 && num!==null) cur.weights.push(num);
+          if (code===10) cur._tmpX = num;
+          if (code===20){
+            if (cur._tmpX!==null && num!==null){
+              cur.ctrl.push({x: cur._tmpX, y: num});
+            }
+            cur._tmpX=null;
+          }
+          // Fit points 11/21 ignored here
+        }
+      }
+
+      pushCur();
+      return {ents, idx};
+    }
+
+    // Parse BLOCKS
+    let i = 0;
+    while (i < pairs.length){
+      const [c,v] = pairs[i++];
+      if (c===0 && v==='SECTION' && pairs[i] && pairs[i][0]===2 && pairs[i][1]==='BLOCKS') break;
+    }
+
+    if (i < pairs.length){
+      while (i < pairs.length){
+        const [c,v] = pairs[i++];
+        if (c===0 && v==='ENDSEC') break;
+
+        if (c===0 && v==='BLOCK'){
+          let blockName = null;
+
+          while (i < pairs.length){
+            const [cc,vv] = pairs[i++];
+            if (cc===2){ blockName = vv; break; }
+            if (cc===0 && vv!=='BLOCK'){ i--; break; }
+          }
+
+          const parsed = parseEntityStream(i, false);
+          i = parsed.idx;
+
+          if (blockName){
+            const clean = parsed.ents.filter(e=>{
+              if ((e.type==='POLYLINE'||e.type==='LWPOLYLINE') && (!e.verts || e.verts.length<2)) return false;
+              if (e.type==='SPLINE' && (!e.ctrl || e.ctrl.length<2 || !e.knots || e.knots.length<2)) return false;
+              return true;
+            });
+            blocks.set(blockName, clean);
+          }
+        }
+      }
+    }
+
+    // Parse ENTITIES
+    i = 0;
+    while (i < pairs.length){
+      const [c,v] = pairs[i++];
+      if (c===0 && v==='SECTION' && pairs[i] && pairs[i][0]===2 && pairs[i][1]==='ENTITIES') break;
+    }
+    if (i >= pairs.length){
+      return {pairs, blocks, entities: []};
+    }
+
+    const parsedEnt = parseEntityStream(i, true);
+    const entities = parsedEnt.ents.filter(e=>{
+      if ((e.type==='POLYLINE'||e.type==='LWPOLYLINE') && (!e.verts || e.verts.length<2)) return false;
+      if (e.type==='SPLINE' && (!e.ctrl || e.ctrl.length<2 || !e.knots || e.knots.length<2)) return false;
+      return true;
+    });
+
+    return {pairs, blocks, entities};
+  }
+
+  function transformPoint(x, y, ins){
+    const sx = ins.sx ?? 1;
+    const sy = ins.sy ?? 1;
+    const ang = ((ins.rot ?? 0) * Math.PI) / 180;
+
+    let xx = x * sx;
+    let yy = y * sy;
+
+    const ca = Math.cos(ang);
+    const sa = Math.sin(ang);
+
+    const rx = xx*ca - yy*sa;
+    const ry = xx*sa + yy*ca;
+
+    return {x: rx + (ins.x ?? 0), y: ry + (ins.y ?? 0)};
+  }
+
+  function expandInsertsRecursive(entities, blocks, depth=0, maxDepth=5){
+    if (depth > maxDepth) return entities.filter(e=>e.type!=='INSERT');
+
+    let expandedAny = false;
+    const out = [];
+
+    for (const e of entities){
+      if (e.type !== 'INSERT'){
+        out.push(e);
+        continue;
+      }
+      const name = e.name;
+      if (!name || !blocks.has(name)) continue;
+
+      expandedAny = true;
+      const blockEnts = blocks.get(name);
+
+      for (const be of blockEnts){
+        if (be.type === 'LINE'){
+          const p1 = transformPoint(be.x1, be.y1, e);
+          const p2 = transformPoint(be.x2, be.y2, e);
+          out.push({type:'LINE', x1:p1.x, y1:p1.y, x2:p2.x, y2:p2.y});
+        } else if (be.type === 'LWPOLYLINE' || be.type === 'POLYLINE'){
+          const verts = be.verts.map(v=>{
+            const p = transformPoint(v[0], v[1], e);
+            return [p.x, p.y];
+          });
+          out.push({type: be.type, verts, closed: !!be.closed});
+        } else if (be.type === 'CIRCLE'){
+          const c = transformPoint(be.cx, be.cy, e);
+          const sx = e.sx ?? 1, sy = e.sy ?? 1;
+          const s = (Math.abs(sx) + Math.abs(sy)) / 2;
+          out.push({type:'CIRCLE', cx:c.x, cy:c.y, r: be.r * s});
+        } else if (be.type === 'ARC'){
+          const c = transformPoint(be.cx, be.cy, e);
+          const sx = e.sx ?? 1, sy = e.sy ?? 1;
+          const s = (Math.abs(sx) + Math.abs(sy)) / 2;
+          const rot = e.rot ?? 0;
+          out.push({type:'ARC', cx:c.x, cy:c.y, r: be.r * s, a0:(be.a0??0)+rot, a1:(be.a1??0)+rot});
+        } else if (be.type === 'SPLINE'){
+          const ctrl = (be.ctrl || []).map(p=>{
+            const t = transformPoint(p.x, p.y, e);
+            return {x:t.x, y:t.y};
+          });
+          out.push({
+            type:'SPLINE',
+            degree: be.degree ?? 3,
+            flags: be.flags ?? 0,
+            knots: (be.knots || []).slice(),
+            weights: (be.weights || []).slice(),
+            ctrl
+          });
+        } else if (be.type === 'INSERT'){
+          // Nested insert: carry transform by converting to "absolute" insert by composing? (simple approach: keep as INSERT and run recursion)
+          out.push(be);
+        }
+      }
+    }
+
+    const cleaned = out.filter(e => e.type !== 'INSERT' || blocks.has(e.name||''));
+    if (!expandedAny) return cleaned.filter(e=>e.type!=='INSERT');
+    return expandInsertsRecursive(cleaned, blocks, depth+1, maxDepth);
+  }
+
+  function computeDxfBounds(entities){
+    let minX=Infinity, minY=Infinity, maxX=-Infinity, maxY=-Infinity;
+    const add=(x,y)=>{
+      if(!Number.isFinite(x)||!Number.isFinite(y)) return;
+      if(x<minX)minX=x;
+      if(y<minY)minY=y;
+      if(x>maxX)maxX=x;
+      if(y>maxY)maxY=y;
+    };
+
+    for (const e of entities){
+      if (e.type==='LINE'){ add(e.x1,e.y1); add(e.x2,e.y2); }
+      else if (e.type==='LWPOLYLINE' || e.type==='POLYLINE'){ for (const v of e.verts) add(v[0],v[1]); }
+      else if (e.type==='CIRCLE' || e.type==='ARC'){ add(e.cx-e.r,e.cy-e.r); add(e.cx+e.r,e.cy+e.r); }
+      else if (e.type==='SPLINE'){
+        // Sample spline coarsely for bounds (safe)
+        const pts = sampleSplineToPolyline(e, 140);
+        for (const p of pts) add(p[0], p[1]);
+      }
+    }
+
+    if (!Number.isFinite(minX)||!Number.isFinite(minY)||!Number.isFinite(maxX)||!Number.isFinite(maxY)){
+      throw new Error('לא הצלחתי לקרוא גאומטריה מה-DXF. ישויות לא נתמכות בלבד או קובץ ריק.');
+    }
+    const w=maxX-minX, h=maxY-minY;
+    if (w<=0||h<=0) throw new Error('Bounds לא תקין ב-DXF.');
+    return {minX,minY,maxX,maxY,wMm:w,hMm:h};
+  }
+
+  function renderDxfToBitmap(entities, bounds, mmPerPx, fillRule){
+    const wPx=Math.max(1, Math.ceil(bounds.wMm/mmPerPx));
+    const hPx=Math.max(1, Math.ceil(bounds.hMm/mmPerPx));
+    const off=document.createElement('canvas');
+    off.width=wPx; off.height=hPx;
+    const octx=off.getContext('2d');
+
+    octx.clearRect(0,0,wPx,hPx);
+
+    octx.save();
+    octx.scale(1,-1);
+    octx.translate(0,-hPx);
+
+    const tx=x => (x - bounds.minX)/mmPerPx;
+    const ty=y => (y - bounds.minY)/mmPerPx;
+
+    octx.fillStyle='#000';
+    octx.strokeStyle='#000';
+    octx.lineWidth = Math.max(1, Math.round(1/mmPerPx));
+
+    // Fill closed shapes
+    octx.beginPath();
+    for (const e of entities){
+      if ((e.type==='LWPOLYLINE' || e.type==='POLYLINE') && e.closed){
+        octx.moveTo(tx(e.verts[0][0]), ty(e.verts[0][1]));
+        for (let i=1;i<e.verts.length;i++) octx.lineTo(tx(e.verts[i][0]), ty(e.verts[i][1]));
+        octx.closePath();
+      } else if (e.type==='CIRCLE'){
+        const cx=tx(e.cx), cy=ty(e.cy), r=e.r/mmPerPx;
+        octx.moveTo(cx+r, cy);
+        octx.arc(cx, cy, r, 0, Math.PI*2);
+      } else if (e.type==='SPLINE'){
+        const isClosed = ((e.flags ?? 0) & 1) === 1;
+        if (!isClosed) continue;
+        const pts = sampleSplineToPolyline(e, Math.max(140, Math.floor((bounds.wMm+bounds.hMm)/(mmPerPx*3))));
+        if (pts.length >= 3){
+          octx.moveTo(tx(pts[0][0]), ty(pts[0][1]));
+          for (let i=1;i<pts.length;i++) octx.lineTo(tx(pts[i][0]), ty(pts[i][1]));
+          octx.closePath();
+        }
+      }
+    }
+    octx.fill(fillRule);
+
+    // Stroke open entities (and splines)
+    for (const e of entities){
+      if (e.type==='LINE'){
+        octx.beginPath();
+        octx.moveTo(tx(e.x1), ty(e.y1));
+        octx.lineTo(tx(e.x2), ty(e.y2));
+        octx.stroke();
+      } else if ((e.type==='LWPOLYLINE' || e.type==='POLYLINE') && !e.closed){
+        octx.beginPath();
+        octx.moveTo(tx(e.verts[0][0]), ty(e.verts[0][1]));
+        for (let i=1;i<e.verts.length;i++) octx.lineTo(tx(e.verts[i][0]), ty(e.verts[i][1]));
+        octx.stroke();
+      } else if (e.type==='ARC'){
+        const cx=tx(e.cx), cy=ty(e.cy), r=e.r/mmPerPx;
+        const a0=(e.a0*Math.PI)/180, a1=(e.a1*Math.PI)/180;
+        octx.beginPath();
+        octx.arc(cx, cy, r, a0, a1, false);
+        octx.stroke();
+      } else if (e.type==='SPLINE'){
+        const pts = sampleSplineToPolyline(e, Math.max(180, Math.floor((bounds.wMm+bounds.hMm)/(mmPerPx*2.5))));
+        if (pts.length >= 2){
+          octx.beginPath();
+          octx.moveTo(tx(pts[0][0]), ty(pts[0][1]));
+          for (let i=1;i<pts.length;i++) octx.lineTo(tx(pts[i][0]), ty(pts[i][1]));
+          const isClosed = ((e.flags ?? 0) & 1) === 1;
+          if (isClosed) octx.closePath();
+          octx.stroke();
+        }
+      }
+    }
+
+    octx.restore();
+    return {canvas:off, wPx, hPx};
+  }
+
+  async function loadDxfFile(file){
+    dxfText = await file.text();
+    const pairs = readPairs(dxfText);
+    const entTypes = listEntityTypesInSection(pairs, 'ENTITIES');
+    const blkTypes = listEntityTypesInSection(pairs, 'BLOCKS');
+
+    if (!hasSection(pairs,'ENTITIES')){
+      throw new Error(`DXF נטען אבל אין ENTITIES. BLOCKS: ${hasSection(pairs,'BLOCKS') ? 'כן' : 'לא'}.`);
+    }
+
+    const parsed = parseBlocksAndEntities(dxfText);
+    let ents = parsed.entities;
+
+    if (ents.some(e=>e.type==='INSERT') && parsed.blocks.size){
+      ents = expandInsertsRecursive(ents, parsed.blocks);
+    }
+    ents = ents.filter(e => e.type !== 'INSERT');
+
+    if (!ents.length){
+      throw new Error(
+        `אין ישויות נתמכות אחרי קריאה.\n` +
+        `ENTITIES: ${fmtTypes(entTypes)}\n` +
+        `BLOCKS: ${fmtTypes(blkTypes)}\n` +
+        `טיפ: אם הקובץ מלא HATCH/ELLIPSE ועדיין לא עובד — ייצא DXF עם Convert to Polylines / Explode.`
+      );
+    }
+
+    const bounds = computeDxfBounds(ents);
+    dxfNaturalSizeMm = {wMm: bounds.wMm, hMm: bounds.hMm, source:'DXF bounds'};
+    dxfInfo.textContent =
+      `DXF נטען. גודל מזוהה: ${bounds.wMm.toFixed(2)}×${bounds.hMm.toFixed(2)} מ״מ. ` +
+      `ENTITIES: ${fmtTypes(entTypes)}`;
+  }
+
+  function buildMaskFromDxf(mmPerPx, gapMm, fillRule){
+    if (!dxfText) throw new Error('אין DXF טעון');
+
+    const parsed = parseBlocksAndEntities(dxfText);
+    let ents = parsed.entities;
+    if (ents.some(e=>e.type==='INSERT') && parsed.blocks.size){
+      ents = expandInsertsRecursive(ents, parsed.blocks);
+    }
+    ents = ents.filter(e => e.type !== 'INSERT');
+
+    const bounds = computeDxfBounds(ents);
+    const bmp = renderDxfToBitmap(ents, bounds, mmPerPx, fillRule);
+    dxfBitmap = bmp.canvas;
+
+    const wPx=bmp.wPx, hPx=bmp.hPx;
+    const img=bmp.canvas.getContext('2d').getImageData(0,0,wPx,hPx).data;
+
+    const coords=[];
+    for (let y=0;y<hPx;y++){
+      const row=y*wPx;
+      for (let x=0;x<wPx;x++){
+        const a=img[(row+x)*4+3];
+        if (a>10) coords.push((y<<16)|x);
+      }
+    }
+    if (!coords.length) throw new Error('ה-DXF יצא ריק ברסטר. נסה להקטין מ״מ/פיקסל.');
+
+    // Dilate by gap
+    const gapPx=Math.max(0, Math.round(gapMm/mmPerPx));
+    let pixels=coords;
+    if (gapPx>0){
+      const tmp=new Uint8Array(wPx*hPx);
+      for (let i=0;i<pixels.length;i++){
+        const p=pixels[i];
+        tmp[(p>>>16)*wPx + (p&0xFFFF)] = 1;
+      }
+      const dil=new Uint8Array(wPx*hPx);
+      for (let y=0;y<hPx;y++){
+        for (let x=0;x<wPx;x++){
+          if (!tmp[y*wPx+x]) continue;
+          const y0=Math.max(0,y-gapPx), y1=Math.min(hPx-1,y+gapPx);
+          const x0=Math.max(0,x-gapPx), x1=Math.min(wPx-1,x+gapPx);
+          for (let yy=y0;yy<=y1;yy++){
+            const base=yy*wPx;
+            for (let xx=x0;xx<=x1;xx++) dil[base+xx]=1;
+          }
+        }
+      }
+      const out=[];
+      for (let y=0;y<hPx;y++){
+        const base=y*wPx;
+        for (let x=0;x<wPx;x++){
+          if (dil[base+x]) out.push((y<<16)|x);
+        }
+      }
+      pixels=out;
+    }
+
+    shapeBitmap = dxfBitmap;
+    return {wPx, hPx, pixels: Uint32Array.from(pixels), mmPerPx, gapPx};
+  }
+
+  function rotateMask90(mask){
+    const oldH = mask.hPx;
+    const newW = oldH, newH = mask.wPx;
+    const rotated = new Uint32Array(mask.pixels.length);
+    for (let i=0; i<mask.pixels.length; i++){
+      const p = mask.pixels[i];
+      const oy=(p>>>16), ox=(p&0xFFFF);
+      rotated[i]=((ox)<<16)|(oldH-1-oy);
+    }
+    return {wPx:newW,hPx:newH,pixels:rotated,mmPerPx:mask.mmPerPx,gapPx:mask.gapPx};
+  }
+  function bestOrientationForMask(iW,iH,mask){
+    if(!mask) return {mask,rotated:false};
+    const r=rotateMask90(mask), px=mask.mmPerPx;
+    const bW=Math.floor(iW/px), bH=Math.floor(iH/px);
+    const eN=Math.floor(bW/Math.max(1,mask.wPx))*Math.floor(bH/Math.max(1,mask.hPx));
+    const eR=Math.floor(bW/Math.max(1,r.wPx))*Math.floor(bH/Math.max(1,r.hPx));
+    return eR>eN ? {mask:r,rotated:true} : {mask,rotated:false};
+  }
+  function bestOrientationForRect(iW,iH,pw,ph,g){
+    const n=maxRectsPack(iW,iH,pw+g,ph+g,false).length;
+    const r=maxRectsPack(iW,iH,ph+g,pw+g,false).length;
+    return r>n ? {w:ph,h:pw,rotated:true,normalCount:n,rotatedCount:r}
+               : {w:pw,h:ph,rotated:false,normalCount:n,rotatedCount:r};
+  }
+  function packOneSheetMask(innerWmm, innerHmm, mask, allowRot){
+    const mmPerPx = mask.mmPerPx;
+    const binWPx = Math.max(1, Math.floor(innerWmm / mmPerPx));
+    const binHPx = Math.max(1, Math.floor(innerHmm / mmPerPx));
+    const occ = new Uint8Array(binWPx * binHPx);
+
+    function canPlaceAt(x0, y0, m){
+      if (x0 < 0 || y0 < 0 || x0 + m.wPx > binWPx || y0 + m.hPx > binHPx) return false;
+      const pix = m.pixels;
+      for (let i=0; i<pix.length; i++){
+        const p = pix[i];
+        const y = (p>>>16) + y0;
+        const x = (p & 0xFFFF) + x0;
+        if (occ[y*binWPx + x]) return false;
+      }
+      return true;
+    }
+    function stampAt(x0, y0, m){
+      const pix = m.pixels;
+      for (let i=0; i<pix.length; i++){
+        const p = pix[i];
+        const y = (p>>>16) + y0;
+        const x = (p & 0xFFFF) + x0;
+        occ[y*binWPx + x] = 1;
+      }
+    }
+
+    const maskR = allowRot ? rotateMask90(mask) : null;
+    const placements = [];
+
+    while (placements.length < 5000){
+      let placed = false;
+      for (let y=0; y<=binHPx-1; y++){
+        for (let x=0; x<=binWPx-1; x++){
+          if (y+mask.hPx<=binHPx && x+mask.wPx<=binWPx && canPlaceAt(x,y,mask)){
+            stampAt(x,y,mask); placements.push({x,y,rot:false,wPx:mask.wPx,hPx:mask.hPx}); placed=true; break;
+          }
+          if (maskR && y+maskR.hPx<=binHPx && x+maskR.wPx<=binWPx && canPlaceAt(x,y,maskR)){
+            stampAt(x,y,maskR); placements.push({x,y,rot:true,wPx:maskR.wPx,hPx:maskR.hPx}); placed=true; break;
+          }
+        }
+        if (placed) break;
+      }
+      if (!placed) break;
+    }
+
+    return { count: placements.length, placementsPx: placements, binWPx, binHPx, maskR };
+  }
+
+  // ---------- Drawing ----------
+  const DRAW_LIMIT = 1200;
+
+  function drawRectLayout(sheetWmm, sheetHmm, marginMm, placements){
+    const {scale, ox, oy} = drawBorders(sheetWmm, sheetHmm, marginMm);
+    const n = Math.min(placements.length, DRAW_LIMIT);
+    ctx.save();
+    ctx.translate(ox + marginMm*scale, oy + marginMm*scale);
+    ctx.strokeStyle = '#98a2b3';
+    ctx.lineWidth = 1;
+    for (let i=0; i<n; i++){
+      const p = placements[i];
+      ctx.strokeRect(p.x*scale, p.y*scale, p.w*scale, p.h*scale);
+    }
+    ctx.restore();
+  }
+
+  function drawRectGrid(sheetWmm, sheetHmm, marginMm, grid, g){
+    const {scale, ox, oy, innerW, innerH} = drawBorders(sheetWmm, sheetHmm, marginMm);
+    ctx.save();
+    ctx.translate(ox + marginMm*scale, oy + marginMm*scale);
+    ctx.strokeStyle = '#98a2b3';
+    ctx.lineWidth = 1;
+
+    const w = grid.w, h = grid.h;
+    let drawn = 0;
+    for (let r=0;r<grid.rows;r++){
+      for (let c=0;c<grid.cols;c++){
+        if (drawn >= DRAW_LIMIT) break;
+        const x = c*(w+g);
+        const y = r*(h+g);
+        if (x+w <= innerW+1e-9 && y+h <= innerH+1e-9){
+          ctx.strokeRect(x*scale, y*scale, w*scale, h*scale);
+          drawn++;
+        }
+      }
+      if (drawn >= DRAW_LIMIT) break;
+    }
+    ctx.restore();
+  }
+
+  function drawCircleLayout(sheetWmm, sheetHmm, marginMm, pack){
+    const {scale, ox, oy} = drawBorders(sheetWmm, sheetHmm, marginMm);
+    const n = Math.min(pack.placements.length, DRAW_LIMIT);
+
+    ctx.save();
+    ctx.translate(ox + marginMm*scale, oy + marginMm*scale);
+
+    ctx.strokeStyle = '#98a2b3';
+    ctx.lineWidth = 1;
+    for (let i=0; i<n; i++){
+      const c = pack.placements[i];
+      ctx.beginPath();
+      ctx.arc(c.cx*scale, c.cy*scale, pack.r*scale, 0, Math.PI*2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawDxfLayout(sheetWmm, sheetHmm, marginMm, pack, mask){
+    const {scale, ox, oy} = drawBorders(sheetWmm, sheetHmm, marginMm);
+    const n = Math.min(pack.placementsPx.length, DRAW_LIMIT);
+    const mmPerPx = mask.mmPerPx;
+    const maskR = pack.maskR || null;
+    ctx.save();
+    ctx.translate(ox + marginMm*scale, oy + marginMm*scale);
+    ctx.globalAlpha = 0.85;
+    for (let i=0; i<n; i++){
+      const p = pack.placementsPx[i];
+      const xMm=p.x*mmPerPx, yMm=p.y*mmPerPx;
+      const ww=(p.wPx??(p.rot?mask.hPx:mask.wPx))*mmPerPx;
+      const hh=(p.hPx??(p.rot?mask.wPx:mask.hPx))*mmPerPx;
+      ctx.save(); ctx.translate(xMm*scale,yMm*scale);
+      if (p.rot&&maskR){
+        if (!pack._bmpR){
+          const rc=document.createElement('canvas');
+          rc.width=maskR.wPx; rc.height=maskR.hPx;
+          const rctx=rc.getContext('2d');
+          rctx.save(); rctx.translate(maskR.wPx,0); rctx.rotate(Math.PI/2);
+          rctx.drawImage(shapeBitmap,0,0); rctx.restore();
+          pack._bmpR=rc;
+        }
+        ctx.drawImage(pack._bmpR,0,0,ww*scale,hh*scale);
+      } else { ctx.drawImage(shapeBitmap,0,0,ww*scale,hh*scale); }
+      ctx.restore();
+    }
+    ctx.globalAlpha=1;
+    ctx.strokeStyle='rgba(79,70,229,.7)'; ctx.lineWidth=1;
+    for (let i=0; i<n; i++){
+      const p=pack.placementsPx[i];
+      const xMm=p.x*mmPerPx, yMm=p.y*mmPerPx;
+      const ww=(p.wPx??(p.rot?mask.hPx:mask.wPx))*mmPerPx;
+      const hh=(p.hPx??(p.rot?mask.wPx:mask.hPx))*mmPerPx;
+      ctx.strokeRect(xMm*scale,yMm*scale,ww*scale,hh*scale);
+    }
+    ctx.restore();
+  }
+
+  // ---------- UI switching ----------
+  function updateShapeUi(){
+    const t = shapeType.value;
+    rectCard.classList.toggle('hide', t !== 'rect');
+    circleCard.classList.toggle('hide', t !== 'circle');
+    svgCard.classList.toggle('hide', t !== 'svg');
+    compute();
+  }
+
+  // ---------- Cost helpers ----------
+  function buildCostBlock(countPerSheet, q, price){
+    const exactSheets = q / countPerSheet;               // theoretical (no rounding)
+    const sheetsNeeded = ceilToHalf(exactSheets);        // what you buy
+    const netCost = exactSheets * price;                 // "נטו" (לפי צורך תיאורטי)
+    const totalCost = sheetsNeeded * price;              // בפועל עם פחת/עיגול
+    const unitCost = totalCost / q;
+    const unitNet = netCost / q;
+
+    const producedCapacity = sheetsNeeded * countPerSheet;
+    const wasteUnits = Math.max(0, Math.round((producedCapacity - q) * 1000) / 1000);
+
+    return {exactSheets, sheetsNeeded, netCost, totalCost, unitCost, unitNet, producedCapacity, wasteUnits};
+  }
+
+  // ---------- Compute ----------
+  function compute(){
+    const sheetWmm = toNum(sheetW.value);
+    const sheetHmm = toNum(sheetH.value);
+    const marginMm = Math.max(0, toNum(sheetMargin.value));
+    const g = Math.max(0, toNum(gap.value));
+    const q = Math.max(1, Math.floor(toNum(qty.value)));
+    const rot = allowRotate.value === '1';
+
+    if (![sheetWmm, sheetHmm, marginMm, g, q].every(Number.isFinite) || sheetWmm<=0 || sheetHmm<=0){
+      setError('בדוק שהזנת מספרים תקינים.');
+      return;
+    }
+
+    const innerW = sheetWmm - 2*marginMm;
+    const innerH = sheetHmm - 2*marginMm;
+    if (innerW <= 0 || innerH <= 0){
+      setError('השוליים גדולים מדי – אין אזור עבודה בתוך הפלטה.');
+      return;
+    }
+
+    const mat = materialSelect.value || '';
+    const price = Number(materials[mat]?.price ?? 0);
+
+    // Rect
+    if (shapeType.value === 'rect'){
+      const pw = toNum(prodW.value);
+      const ph = toNum(prodH.value);
+      if (![pw,ph].every(Number.isFinite) || pw<=0 || ph<=0){
+        setError('בדוק שמידות המוצר תקינות.');
+        return;
+      }
+
+      // Special: Sublimation + Rect => no nesting; grid standing/lying
+      const isSublimation = (mat === 'סובלימציה');
+      if (isSublimation){
+        const grid = packOneSheetRectGrid(innerW, innerH, pw, ph, g);
+        if (grid.count <= 0){
+          setError('לא נכנס אפילו מוצר אחד בפלטה עם המידות/הרווח/השוליים שהזנת.');
+          return;
+        }
+        const cost = buildCostBlock(grid.count, q, price);
+
+        status.textContent = 'חושב';
+        status.className = 'pill ok';
+
+        result.innerHTML = `
+          <div><b>שיטה:</b> סובלימציה + מלבן (Grid בלבד, בלי Nesting)</div>
+          <div><b>כיוון מיטבי:</b> ${grid.rot ? 'שוכב' : 'עומד'} (${grid.w}×${grid.h} מ״מ)</div>
+          <div><b>כמה נכנס בפלטה:</b> ${fmtInt(grid.count)} (${fmtInt(grid.cols)}×${fmtInt(grid.rows)})</div>
+
+          <div><b>כמה פלטות צריך:</b> ${fmtHalf(cost.sheetsNeeded)} פלטות (בחצאים) כדי לייצר ${fmtInt(q)} יחידות</div>
+          <div style="height:8px"></div>
+
+          <div><b>חומר גלם:</b> ${mat || '-'}</div>
+          <div><b>מחיר לפלטה:</b> ${fmtILS(price)}</div>
+
+          <div style="height:8px"></div>
+          <div><b>מחיר נטו:</b> ${fmtILS(cost.netCost)} <span class="muted">(לפי ${cost.exactSheets.toFixed(3)} פלטות תיאורטיות)</span></div>
+          <div><b>מחיר כולל פחת חומר:</b> ${fmtILS(cost.totalCost)} <span class="muted">(קנייה בפועל: ${fmtHalf(cost.sheetsNeeded)} פלטות)</span></div>
+          <div><b>מחיר ליחידה:</b> ${fmtILS(cost.unitCost)} <span class="muted">(נטו ליחידה: ${fmtILS(cost.unitNet)})</span></div>
+          <div class="muted">עודף קיבולת משוער: ${fmtInt(Math.round(cost.wasteUnits))} יח׳ (בגלל עיגול פלטות).</div>
+        `;
+
+        tech.innerHTML = `
+          <div>אזור עבודה: <span class="mono">${innerW}×${innerH}</span> מ״מ (אחרי שוליים)</div>
+          <div>מוצר: <span class="mono">${pw}×${ph}</span> מ״מ, Gap: <span class="mono">${g}</span> מ״מ</div>
+        `;
+
+        drawRectGrid(sheetWmm, sheetHmm, marginMm, grid, g);
+        return;
+      }
+
+      // Normal MaxRects
+      const orient = (pw!==ph) ? bestOrientationForRect(innerW,innerH,pw,ph,g) : null;
+      const pack = packOneSheetRect(innerW, innerH, pw, ph, g, rot);
+      if (pack.count <= 0){
+        setError('לא נכנס אפילו מוצר אחד בפלטה עם המידות/הרווח/השוליים שהזנת.');
+        return;
+      }
+
+      const cost = buildCostBlock(pack.count, q, price);
+
+      status.textContent = 'חושב';
+      status.className = 'pill ok';
+      result.innerHTML = `
+        <div><b>שיטה:</b> מלבן (MaxRects)</div>
+        <div><b>כמה נכנס בפלטה:</b> ${fmtInt(pack.count)}</div>
+        <div><b>כמה פלטות צריך:</b> ${fmtHalf(cost.sheetsNeeded)} פלטות (בחצאים) כדי לייצר ${fmtInt(q)} יחידות</div>
+        <div><b>סיבוב:</b> ${rot ? 'מותר (MaxRects בוחר אוטומטית)' : 'אסור'}</div>
+        ${orient ? `<div><b>אוריינטציה מיטבית:</b> ${orient.rotated ? 'שוכב' : 'עומד'} — ${fmtInt(orient.rotated?orient.rotatedCount:orient.normalCount)} יח׳ vs. ${fmtInt(orient.rotated?orient.normalCount:orient.rotatedCount)}</div>` : ''}
+
+        <div style="height:8px"></div>
+        <div><b>חומר גלם:</b> ${mat || '-'}</div>
+        <div><b>מחיר לפלטה:</b> ${fmtILS(price)}</div>
+
+        <div style="height:8px"></div>
+        <div><b>מחיר נטו:</b> ${fmtILS(cost.netCost)} <span class="muted">(לפי ${cost.exactSheets.toFixed(3)} פלטות תיאורטיות)</span></div>
+        <div><b>מחיר כולל פחת חומר:</b> ${fmtILS(cost.totalCost)} <span class="muted">(קנייה בפועל: ${fmtHalf(cost.sheetsNeeded)} פלטות)</span></div>
+        <div><b>מחיר ליחידה:</b> ${fmtILS(cost.unitCost)} <span class="muted">(נטו ליחידה: ${fmtILS(cost.unitNet)})</span></div>
+      `;
+      tech.innerHTML = `
+        <div>אזור עבודה: <span class="mono">${innerW}×${innerH}</span> מ״מ (אחרי שוליים)</div>
+        <div>מוצר: <span class="mono">${pw}×${ph}</span> מ״מ, Gap: <span class="mono">${g}</span> מ״מ</div>
+      `;
+      drawRectLayout(sheetWmm, sheetHmm, marginMm, pack.placements);
+      return;
+    }
+
+    // Circle
+    if (shapeType.value === 'circle'){
+      const d = toNum(circleD.value);
+      if (!Number.isFinite(d) || d<=0){
+        setError('בדוק שקוטר העיגול תקין.');
+        return;
+      }
+      const pack = packOneSheetCircle(innerW, innerH, d, g);
+      if (pack.count <= 0){
+        setError('לא נכנס אפילו עיגול אחד (אזור העבודה קטן מדי).');
+        return;
+      }
+
+      const cost = buildCostBlock(pack.count, q, price);
+
+      status.textContent = 'חושב';
+      status.className = 'pill ok';
+      result.innerHTML = `
+        <div><b>שיטה:</b> עיגולים (Hex packing)</div>
+        <div><b>כמה נכנס בפלטה:</b> ${fmtInt(pack.count)}</div>
+        <div><b>כמה פלטות צריך:</b> ${fmtHalf(cost.sheetsNeeded)} פלטות (בחצאים) כדי לייצר ${fmtInt(q)} יחידות</div>
+
+        <div style="height:8px"></div>
+        <div><b>חומר גלם:</b> ${mat || '-'}</div>
+        <div><b>מחיר לפלטה:</b> ${fmtILS(price)}</div>
+
+        <div style="height:8px"></div>
+        <div><b>מחיר נטו:</b> ${fmtILS(cost.netCost)} <span class="muted">(לפי ${cost.exactSheets.toFixed(3)} פלטות תיאורטיות)</span></div>
+        <div><b>מחיר כולל פחת חומר:</b> ${fmtILS(cost.totalCost)} <span class="muted">(קנייה בפועל: ${fmtHalf(cost.sheetsNeeded)} פלטות)</span></div>
+        <div><b>מחיר ליחידה:</b> ${fmtILS(cost.unitCost)} <span class="muted">(נטו ליחידה: ${fmtILS(cost.unitNet)})</span></div>
+      `;
+      tech.innerHTML = `
+        <div>אזור עבודה: <span class="mono">${innerW}×${innerH}</span> מ״מ (אחרי שוליים)</div>
+        <div>קוטר: <span class="mono">${d}</span> מ״מ, Gap: <span class="mono">${g}</span> מ״מ</div>
+      `;
+      drawCircleLayout(sheetWmm, sheetHmm, marginMm, pack);
+      return;
+    }
+
+    // DXF
+    const mmPerPx = Math.max(0.5, toNum(resolutionMm.value));
+    if (!Number.isFinite(mmPerPx) || mmPerPx <= 0){
+      setError('בדוק שרזולוציה (מ״מ לפיקסל) תקינה.');
+      return;
+    }
+    if (!dxfText){
+      status.textContent = 'מוכן';
+      status.className = 'pill';
+      result.innerHTML = 'בחר קובץ DXF כדי לבצע Nesting לצורה.';
+      tech.innerHTML = `<div>אזור עבודה: <span class="mono">${innerW}×${innerH}</span> מ״מ (אחרי שוליים)</div>`;
+      drawBorders(sheetWmm, sheetHmm, marginMm);
+      return;
+    }
+    if (!dxfNaturalSizeMm){
+      setError('לא הצלחתי לקרוא גודל מה-DXF.');
+      return;
+    }
+
+    try{
+      const mask = buildMaskFromDxf(mmPerPx, g, fillRule.value);
+      const orientDxf = bestOrientationForMask(innerW, innerH, mask);
+      const pack = packOneSheetMask(innerW, innerH, mask, rot);
+      if (pack.count <= 0){
+        setError('לא נכנס אפילו מוצר אחד לפי המסכה / gap / שוליים.');
+        return;
+      }
+
+      const cost = buildCostBlock(pack.count, q, price);
+
+      status.textContent = 'חושב';
+      status.className = 'pill ok';
+      result.innerHTML = `
+        <div><b>שיטה:</b> DXF → Mask (כולל SPLINE)</div>
+        <div><b>כמה נכנס בפלטה:</b> ${fmtInt(pack.count)}</div>
+        <div><b>כמה פלטות צריך:</b> ${fmtHalf(cost.sheetsNeeded)} פלטות (בחצאים) כדי לייצר ${fmtInt(q)} יחידות</div>
+        <div><b>סיבוב:</b> ${rot ? 'מותר (bitmask)' : 'אסור'}</div>
+        ${(mask.wPx!==mask.hPx)?`<div><b>אוריינטציה מיטבית:</b> ${orientDxf.rotated?'מסובב 90°':'מקורי'}</div>`:''}
+
+        <div style="height:8px"></div>
+        <div><b>חומר גלם:</b> ${mat || '-'}</div>
+        <div><b>מחיר לפלטה:</b> ${fmtILS(price)}</div>
+
+        <div style="height:8px"></div>
+        <div><b>מחיר נטו:</b> ${fmtILS(cost.netCost)} <span class="muted">(לפי ${cost.exactSheets.toFixed(3)} פלטות תיאורטיות)</span></div>
+        <div><b>מחיר כולל פחת חומר:</b> ${fmtILS(cost.totalCost)} <span class="muted">(קנייה בפועל: ${fmtHalf(cost.sheetsNeeded)} פלטות)</span></div>
+        <div><b>מחיר ליחידה:</b> ${fmtILS(cost.unitCost)} <span class="muted">(נטו ליחידה: ${fmtILS(cost.unitNet)})</span></div>
+      `;
+      tech.innerHTML = `
+        <div>אזור עבודה: <span class="mono">${innerW}×${innerH}</span> מ״מ (אחרי שוליים)</div>
+        <div>גודל צורה: <span class="mono">${dxfNaturalSizeMm.wMm.toFixed(2)}×${dxfNaturalSizeMm.hMm.toFixed(2)}</span> מ״מ, רזולוציה: <span class="mono">${mmPerPx}</span> מ״מ/פיקסל</div>
+        <div>מסכה: <span class="mono">${mask.wPx}×${mask.hPx}</span> פיקסלים (כולל “ניפוח” gap)</div>
+      `;
+      drawDxfLayout(sheetWmm, sheetHmm, marginMm, pack, mask);
+      dxfInfo.textContent = `DXF נטען. מסכה: ${mask.wPx}×${mask.hPx}px.`;
+    } catch(err){
+      setError(String(err.message || err));
+    }
+  }
+
+  // ---------- Events ----------
+  function wireAll(){
+    const inputs = [sheetW, sheetH, sheetMargin, gap, qty, allowRotate, prodW, prodH, circleD, resolutionMm];
+    inputs.forEach(inp => inp.addEventListener('input', compute));
+    shapeType.addEventListener('change', updateShapeUi);
+    fillRule.addEventListener('change', () => { compute(); });
+
+    dxfFile.addEventListener('change', async () => {
+      const f = dxfFile.files && dxfFile.files[0];
+      if (!f) return;
+      try{
+        await loadDxfFile(f);
+        compute();
+      } catch(e){
+        setError(String(e.message || e));
+      }
+    });
+  }
+
+  // ---------- Easter Egg: Konami-ish (↑↑↓↓←→←→) + Snake ----------
+  const seq = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight'];
+  let seqPos = 0;
+
+  function isTypingInField(){
+    const a = document.activeElement;
+    if (!a) return false;
+    const tag = (a.tagName||'').toLowerCase();
+    return tag === 'input' || tag === 'textarea' || tag === 'select';
+  }
+
+  window.addEventListener('keydown', (e) => {
+    // allow even when focused in fields; but ignore if modifier keys
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+
+    if (e.key === seq[seqPos]) {
+      seqPos++;
+      if (seqPos === seq.length){
+        seqPos = 0;
+        openEgg();
+      }
+    } else {
+      seqPos = (e.key === seq[0]) ? 1 : 0;
+    }
+  }, {passive:true});
+
+  function openEgg(){
+    eggBack.style.display = 'flex';
+    startSnake();
+  }
+  function closeEgg(){
+    eggBack.style.display = 'none';
+    stopSnake();
+  }
+  eggClose.addEventListener('click', closeEgg);
+
+  // --- Snake implementation (stable timing, no instant death) ---
+  let snakeRunning = false;
+  let snakeTimer = null;
+
+  const CELL = 16;
+  const GRID_W = Math.floor(snakeCanvas.width / CELL);
+  const GRID_H = Math.floor(snakeCanvas.height / CELL);
+
+  let snake = [];
+  let dir = {x:1,y:0};
+  let nextDir = {x:1,y:0};
+  let food = {x:10,y:10};
+  let score = 0;
+  let alive = true;
+
+  function randEmptyCell(){
+    for (let tries=0; tries<2000; tries++){
+      const x = Math.floor(Math.random()*GRID_W);
+      const y = Math.floor(Math.random()*GRID_H);
+      let hit = false;
+      for (const s of snake){ if (s.x===x && s.y===y){ hit=true; break; } }
+      if (!hit) return {x,y};
+    }
+    return {x:1,y:1};
+  }
+
+  function resetSnake(){
+    const cx = Math.floor(GRID_W/2);
+    const cy = Math.floor(GRID_H/2);
+    snake = [];
+    for (let i=0;i<6;i++){
+      snake.push({x: cx - i, y: cy});
+    }
+    dir = {x:1,y:0};
+    nextDir = {x:1,y:0};
+    score = 0;
+    alive = true;
+    food = randEmptyCell();
+    drawSnake();
+    updateSnakeHud();
+  }
+
+  function updateSnakeHud(){
+    snakeHud.innerHTML = `<div><b>ניקוד:</b> ${score}</div><div class="muted" style="color:rgba(255,255,255,.7);">רשת: ${GRID_W}×${GRID_H} · תא: ${CELL}px</div>`;
+  }
+
+  function startSnake(){
+    if (snakeRunning) return;
+    snakeRunning = true;
+    resetSnake();
+
+    const onKey = (e) => {
+      if (eggBack.style.display !== 'flex') return;
+      const k = e.key;
+      let nd = nextDir;
+      if (k === 'ArrowUp') nd = {x:0,y:-1};
+      else if (k === 'ArrowDown') nd = {x:0,y:1};
+      else if (k === 'ArrowLeft') nd = {x:-1,y:0};
+      else if (k === 'ArrowRight') nd = {x:1,y:0};
+      else return;
+
+      // block reverse direction
+      if (nd.x === -dir.x && nd.y === -dir.y) return;
+      nextDir = nd;
+      e.preventDefault();
+    };
+
+    window.__snakeKeyHandler = onKey;
+    window.addEventListener('keydown', onKey, {passive:false});
+
+    // stable tick
+    const tickMs = 90; // smooth but playable
+    snakeTimer = setInterval(stepSnake, tickMs);
+
+    snakeRestart.onclick = () => resetSnake();
+  }
+
+  function stopSnake(){
+    snakeRunning = false;
+    if (snakeTimer){ clearInterval(snakeTimer); snakeTimer = null; }
+    if (window.__snakeKeyHandler){
+      window.removeEventListener('keydown', window.__snakeKeyHandler);
+      window.__snakeKeyHandler = null;
+    }
+  }
+
+  function stepSnake(){
+    if (!snakeRunning) return;
+
+    if (!alive){
+      drawSnake();
+      return;
+    }
+
+    // commit direction once per tick (prevents jitter)
+    dir = nextDir;
+
+    const head = snake[0];
+    const nx = head.x + dir.x;
+    const ny = head.y + dir.y;
+
+    // wall collision
+    if (nx < 0 || ny < 0 || nx >= GRID_W || ny >= GRID_H){
+      alive = false;
+      drawSnake(true);
+      return;
+    }
+
+    // self collision (allow moving into tail if it will move away)
+    const tail = snake[snake.length-1];
+    const willEat = (nx === food.x && ny === food.y);
+
+    for (let i=0;i<snake.length;i++){
+      const s = snake[i];
+      const isTail = (i === snake.length-1);
+      if (s.x===nx && s.y===ny){
+        if (isTail && !willEat){
+          // ok, tail moves away
+        } else {
+          alive = false;
+          drawSnake(true);
+          return;
+        }
+      }
+    }
+
+    // move
+    snake.unshift({x:nx,y:ny});
+
+    if (willEat){
+      score++;
+      food = randEmptyCell();
+      updateSnakeHud();
+    } else {
+      snake.pop();
+    }
+
+    drawSnake();
+  }
+
+  function drawSnake(dead=false){
+    // background grid + glow
+    sctx.clearRect(0,0,snakeCanvas.width, snakeCanvas.height);
+
+    // subtle grid
+    sctx.save();
+    sctx.globalAlpha = 0.18;
+    sctx.strokeStyle = '#ffffff';
+    sctx.lineWidth = 1;
+    for (let x=0; x<=GRID_W; x++){
+      sctx.beginPath();
+      sctx.moveTo(x*CELL+0.5, 0);
+      sctx.lineTo(x*CELL+0.5, GRID_H*CELL);
+      sctx.stroke();
+    }
+    for (let y=0; y<=GRID_H; y++){
+      sctx.beginPath();
+      sctx.moveTo(0, y*CELL+0.5);
+      sctx.lineTo(GRID_W*CELL, y*CELL+0.5);
+      sctx.stroke();
+    }
+    sctx.restore();
+
+    // food
+    const fx = food.x*CELL, fy = food.y*CELL;
+    sctx.save();
+    sctx.fillStyle = '#f59e0b';
+    sctx.shadowColor = '#f59e0b';
+    sctx.shadowBlur = 14;
+    sctx.beginPath();
+    sctx.arc(fx+CELL/2, fy+CELL/2, CELL*0.34, 0, Math.PI*2);
+    sctx.fill();
+    sctx.restore();
+
+    // snake body
+    for (let i=snake.length-1;i>=0;i--){
+      const s = snake[i];
+      const x = s.x*CELL, y = s.y*CELL;
+
+      const t = i / Math.max(1, snake.length-1);
+      const g = Math.floor(40 + (1-t)*140); // simple shading
+      const color = dead ? '#ef4444' : `rgb(16, ${g}, 129)`;
+
+      sctx.save();
+      sctx.fillStyle = color;
+      sctx.shadowColor = dead ? '#ef4444' : '#10b981';
+      sctx.shadowBlur = (i===0 ? 18 : 10);
+      roundRect(sctx, x+2, y+2, CELL-4, CELL-4, 6);
+      sctx.fill();
+      sctx.restore();
+
+      if (i===0){
+        // eyes
+        sctx.save();
+        sctx.fillStyle = '#071016';
+        const ex1 = x + CELL*0.35 + dir.x*2;
+        const ex2 = x + CELL*0.65 + dir.x*2;
+        const ey  = y + CELL*0.40 + dir.y*2;
+        sctx.beginPath(); sctx.arc(ex1, ey, 2.2, 0, Math.PI*2); sctx.fill();
+        sctx.beginPath(); sctx.arc(ex2, ey, 2.2, 0, Math.PI*2); sctx.fill();
+        sctx.restore();
+      }
+    }
+
+    if (dead){
+      sctx.save();
+      sctx.fillStyle = 'rgba(0,0,0,.55)';
+      sctx.fillRect(0,0,snakeCanvas.width, snakeCanvas.height);
+      sctx.fillStyle = '#fff';
+      sctx.font = '700 28px Arial';
+      sctx.textAlign = 'center';
+      sctx.fillText('נפסלת. לחץ "התחל מחדש"', snakeCanvas.width/2, snakeCanvas.height/2);
+      sctx.restore();
+    }
+  }
+
+  function roundRect(c,x,y,w,h,r){
+    const rr = Math.min(r, w/2, h/2);
+    c.beginPath();
+    c.moveTo(x+rr, y);
+    c.arcTo(x+w, y, x+w, y+h, rr);
+    c.arcTo(x+w, y+h, x, y+h, rr);
+    c.arcTo(x, y+h, x, y, rr);
+    c.arcTo(x, y, x+w, y, rr);
+    c.closePath();
+  }
+
+  // init
+  refreshMaterialSelect();
+  wireAll();
+  updateShapeUi();
+})();
+</script>
+</body>
+</html>
